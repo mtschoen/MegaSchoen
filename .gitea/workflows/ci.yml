@@ -18,7 +18,51 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Pin-only PRs (a bump of .aislop/fork-commit, opened by the aislop fork's
+      # sync-consumers workflow) don't touch anything this job builds or tests.
+      # Detect that case and skip the rest of the job's steps (still SUCCESS,
+      # not skipped-as-failure, so branch protection's required check is
+      # satisfied) instead of paying for a full build+test cycle. Never use
+      # workflow-level paths/paths-ignore for this: on Gitea that leaves the
+      # required check permanently pending for any PR that doesn't touch the
+      # matched paths (gitea issue 36895).
+      - name: Determine changed files (pin-only PR early exit)
+        id: changed-files
+        shell: pwsh
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_AFTER: ${{ github.event.after }}
+        run: |
+          $pinOnly = $false
+          try {
+            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
+              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
+                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
+              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
+                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            }
+          } catch {
+            Write-Host "Changed-file detection failed, running the job in full: $_"
+            $pinOnly = $false
+          }
+          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Restore
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           dotnet restore Claude.Core.Tests/Claude.Core.Tests.csproj
@@ -28,6 +72,7 @@ jobs:
       # this step builds (no --no-build). Exclusions (generated + live-OS Win32 glue)
       # live in the test .csproj. The scope/baseline is documented in TEST-REPORT.md.
       - name: Test + coverage (Windows TFM)
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: >
           dotnet test Claude.Core.Tests/Claude.Core.Tests.csproj
@@ -36,9 +81,11 @@ jobs:
       # The net10.0 TFM carries the Linux-only tests (ProcFileSystem, the Linux
       # process locator) that the Windows TFM #if-excludes; run it for correctness.
       - name: Test (Linux TFM)
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: dotnet test Claude.Core.Tests/Claude.Core.Tests.csproj -f net10.0 -c Release -v normal
       - name: Test Avalonia lifecycle
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: >
           dotnet test MegaSchoen.Avalonia.Tests/MegaSchoen.Avalonia.Tests.csproj
@@ -49,7 +96,7 @@ jobs:
       # any matched reports (covered if any report hits the line). state=error (still
       # exit 0 under if:always) when no report is found, so the gate sees "unreadable".
       - name: Post coverage status
-        if: always()
+        if: always() && steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           $state = "error"; $desc = "coverage measurement failed"
@@ -96,7 +143,43 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Determine changed files (pin-only PR early exit)
+        id: changed-files
+        shell: pwsh
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_AFTER: ${{ github.event.after }}
+        run: |
+          $pinOnly = $false
+          try {
+            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
+              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
+                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
+              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
+                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            }
+          } catch {
+            Write-Host "Changed-file detection failed, running the job in full: $_"
+            $pinOnly = $false
+          }
+          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Build Release solution with VS 2026 MSBuild
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -106,6 +189,7 @@ jobs:
           & $msbuild MegaSchoen.sln -p:Configuration=Release -restore -nologo -v:minimal -m
           if ($LASTEXITCODE -ne 0) { throw "Release solution build failed ($LASTEXITCODE)" }
       - name: Verify Avalonia x64 output and native P/Invoke
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           $expectedSuffix = [IO.Path]::Combine("x64", "Release", "net10.0", "win-x64", "MegaSchoen.Avalonia.exe")
@@ -121,6 +205,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Avalonia native P/Invoke verification failed ($($process.ExitCode))." }
           Write-Host "Verified x64 Release executable and DisplayManagerNative P/Invoke: $($executable.FullName)"
       - name: Test display manager core and CLI cooldown
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: dotnet test DisplayManager.Core.Tests/DisplayManager.Core.Tests.csproj -c Release --no-build -v normal
 
@@ -130,7 +215,43 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Determine changed files (pin-only PR early exit)
+        id: changed-files
+        shell: pwsh
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_AFTER: ${{ github.event.after }}
+        run: |
+          $pinOnly = $false
+          try {
+            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
+              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
+                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
+              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
+                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            }
+          } catch {
+            Write-Host "Changed-file detection failed, running the job in full: $_"
+            $pinOnly = $false
+          }
+          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Restore
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: dotnet restore MegaSchoen.sln
       # Formatting gate: whitespace / end-of-line per .editorconfig, across all .cs in
@@ -138,6 +259,7 @@ jobs:
       # workspace mis-reports CA1416 platform-compat on the Windows-only MAUI code,
       # which the authoritative MSBuild build does not — see the analyzer gate below.)
       - name: Format check (whitespace)
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: dotnet format whitespace MegaSchoen.sln --verify-no-changes --no-restore
       # Analyzer gate: zero warnings (Roslyn + Roslynator) as errors. Covers the managed
@@ -146,6 +268,7 @@ jobs:
       # MAUI), so they require MSBuild + the C++/MAUI toolchain and are gated locally via
       # `MSBuild MegaSchoen.sln -warnaserror` (see CLAUDE.md), not on this dotnet-only runner.
       - name: Analyzer gate (warnings as errors)
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           dotnet build Claude.Core.Tests/Claude.Core.Tests.csproj -c Release --no-restore -warnaserror
@@ -163,7 +286,43 @@ jobs:
       CPPCHECK_VERSION: "2.19.0"
     steps:
       - uses: actions/checkout@v4
+      - name: Determine changed files (pin-only PR early exit)
+        id: changed-files
+        shell: pwsh
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_AFTER: ${{ github.event.after }}
+        run: |
+          $pinOnly = $false
+          try {
+            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
+              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
+                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
+              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
+                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            }
+          } catch {
+            Write-Host "Changed-file detection failed, running the job in full: $_"
+            $pinOnly = $false
+          }
+          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Verify runner-provisioned cppcheck
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -193,6 +352,7 @@ jobs:
       #   normalCheckLevelMaxBranches - cppcheck self-limits branch analysis depth
       # All real checks (error/warning/style/performance/portability) stay active.
       - name: cppcheck
+        if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
         run: >
           cppcheck --enable=all --inline-suppr
@@ -204,16 +364,12 @@ jobs:
 
   # ── AI-slop gate (aislop) ────────────────────────────────────────────────────
   # aislop's C#/C++ engines ship in the mtschoen/aislop fork (upstream npm has
-  # neither). The gate tracks the fork's schoen/main branch: clone + npm install
-  # (prepare runs the tsdown build) + run the built CLI, mirroring git-wizard's
-  # aislop.yml. The Gitea-registry @schoen/aislop tarball route is RETIRED
-  # (owner decision 2026-07-11, see agent-memory aislop-publish-route-retired),
-  # and tracking the branch instead of a pinned commit is a deliberate owner
-  # call (2026-07-13): fork engine work lands here without a per-repo bump, at
-  # the cost that new rules can redden CI without a repo change - when this job
-  # fails on an untouched tree, diff the fork, not this repo. The old
-  # POSIX-only-build-script objection to git installs is obsolete (fixed in the
-  # fork; runner-side install proven green on git-wizard PR #74, 2026-07-11).
+  # neither). Pinned to the commit in .aislop/fork-commit: clone + build at that
+  # sha and run the built CLI, mirroring git-wizard's aislop.yml. Gitea is the
+  # canonical source - the pin is bumped by the aislop fork's sync-consumers
+  # workflow via PR; a manual bump = edit .aislop/fork-commit directly.
+  # The Gitea-registry @schoen/aislop tarball route is RETIRED
+  # (owner decision 2026-07-11, see agent-memory aislop-publish-route-retired).
   # aislop's C# LINT engine shells out to BOTH roslynator AND jb (ReSharper
   # CLT) - installing only roslynator made the lint pass run roslynator-only
   # and never surface the jb/* findings, a FALSE GREEN. Both are installed
@@ -224,6 +380,23 @@ jobs:
     timeout-minutes: 45     # full-solution build (native C++ + MAUI) + jb inspectcode is slow
     steps:
       - uses: actions/checkout@v4
+      - name: Read aislop fork pin
+        # Pinned by commit, not a published version - the registry publish
+        # route is retired. The pin is bumped by the aislop fork's
+        # sync-consumers workflow via PR; a manual bump = edit
+        # .aislop/fork-commit directly. .aislop/fork-commit is modified by
+        # external bump PRs by design, so validate it is exactly one 40-char
+        # lowercase hex sha before it reaches GITHUB_ENV - an unvalidated
+        # write would let a crafted file with embedded newlines inject
+        # arbitrary env vars into later steps.
+        shell: pwsh
+        run: |
+          $commit = (Get-Content .aislop/fork-commit -Raw).Trim()
+          if ($commit -notmatch '^[0-9a-f]{40}$') {
+            Write-Error ".aislop/fork-commit is not a single 40-char lowercase sha"
+            exit 1
+          }
+          "AISLOP_FORK_COMMIT=$commit" | Add-Content $env:GITHUB_ENV
       # No actions/setup-node here: this is a host-mode Windows runner with
       # Node LTS pre-installed (v24, the same node actions/checkout uses). On
       # host mode setup-node@v4 tries to download a node .7z and extract it with
@@ -267,17 +440,27 @@ jobs:
           Write-Host "Using MSBuild: $msbuild"
           & $msbuild MegaSchoen.sln -p:Configuration=Debug -restore -nologo -v:minimal -m
           if ($LASTEXITCODE -ne 0) { throw "Solution build failed ($LASTEXITCODE)" }
-      - name: Build C#/C++-capable aislop (fork schoen/main)
+      - name: Build C#/C++-capable aislop (pinned fork commit)
         shell: pwsh
         # Cloned outside the workspace so aislop does not scan the fork's own source.
+        # From Gitea (canonical, always current), not the github.com mirror (can lag
+        # behind by many commits, so a freshly bumped pin can be absent there).
+        # The fork is a pnpm workspace (packageManager pnpm@10.28.0 + pnpm-lock.yaml);
+        # npm chokes on it on some npm versions, so install via pnpm through npx -y
+        # (hermetic - no corepack or preinstalled pnpm needed).
         run: |
-          git clone --depth 1 --branch schoen/main https://github.com/mtschoen/aislop.git "$env:RUNNER_TEMP\aislop"
+          git clone https://gitea.fleet.sticktoitive.net/schoen/aislop.git "$env:RUNNER_TEMP\aislop"
           if ($LASTEXITCODE -ne 0) { throw "aislop fork clone failed ($LASTEXITCODE)" }
+          git -C "$env:RUNNER_TEMP\aislop" checkout "$env:AISLOP_FORK_COMMIT"
+          if ($LASTEXITCODE -ne 0) { throw "aislop fork checkout failed ($LASTEXITCODE)" }
           git -C "$env:RUNNER_TEMP\aislop" log -1 --format="aislop fork @ %h %s"
           Push-Location "$env:RUNNER_TEMP\aislop"
-          npm install --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { Pop-Location; throw "aislop fork install/build failed ($LASTEXITCODE)" }
-          Pop-Location
+          try {
+            npx -y pnpm@10.28.0 install --frozen-lockfile
+            if ($LASTEXITCODE -ne 0) { throw "aislop fork install/build failed ($LASTEXITCODE)" }
+          } finally {
+            Pop-Location
+          }
       - name: aislop CI gate (whole-repo score >= failBelow)
         shell: pwsh
         # Sanity-fail if the C# engine did not actually analyze the tree (avoid a silent

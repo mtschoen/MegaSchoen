@@ -8,10 +8,11 @@
 # (still backstopped by clang-tidy/cppcheck in the lint-cpp CI job); only the vendored
 # nlohmann json.hpp header is excluded below.
 #
-# How CI runs it: clone github.com/mtschoen/aislop at schoen/main, npm install (builds via
-# tsdown), run `node dist/cli.js ci .` (see .gitea/workflows/ci.yml). Tracks the fork branch
-# by owner decision (2026-07-13); the Gitea-registry @schoen/aislop tarball route is retired
-# (2026-07-11). A fork-side rule change can surface new findings here without a repo change.
+# How CI runs it: clone canonical Gitea repo (https://gitea.fleet.sticktoitive.net/schoen/aislop.git)
+# at the commit pinned in .aislop/fork-commit, install via pnpm (npx -y pnpm@10.28.0 install --frozen-lockfile,
+# which builds via tsdown), run `node dist/cli.js ci .` (see .gitea/workflows/ci.yml). Pinned to the
+# sha in .aislop/fork-commit, bumped by the fork's sync-consumers workflow via PR; the
+# Gitea-registry @schoen/aislop tarball route is retired (2026-07-11).
 # NOTE: public-npm `aislop` (any version) has NO C# or C++ engine and would false-green -
 # the fork is what gets C#/C++.
 #

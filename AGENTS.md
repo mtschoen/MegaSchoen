@@ -316,9 +316,9 @@ support:
 - `aislop ci .` is the gate — exits non-zero if the score drops below the
   threshold in `.aislop/config.yml`. Treat a failing gate like a failing test.
 
-To refresh the pinned binary after new commits land on the fork branch:
-`pnpm add -g --allow-build=aislop "github:mtschoen/aislop#schoen/main"`
+To refresh the pinned binary to the current fork pin:
+`pnpm add -g --allow-build=aislop "git+https://gitea.fleet.sticktoitive.net/schoen/aislop.git#$(cat .aislop/fork-commit)"`
 
-CI runs the same fork at `schoen/main` (cloned + built in the aislop job; the
-Gitea-registry @schoen/aislop package route is retired), so the gate and the
-local binary track the same branch.
+CI runs the same fork at the commit pinned in `.aislop/fork-commit` (cloned + built in the aislop job; the
+Gitea-registry @schoen/aislop package route is retired). The pin is bumped by the aislop fork's sync-consumers
+workflow via PR; a manual bump is the same edit in `.aislop/fork-commit`.
