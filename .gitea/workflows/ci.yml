@@ -406,11 +406,21 @@ jobs:
       # "prepare": "tsdown" build; below that, tsdown dies on
       # Promise.withResolvers. Not aislop's runtime floor, which is still node 18.
       - name: Install C# lint engines (roslynator + jb / ReSharper CLT)
+        # roslynator is pinned to the fleet manifest version (0.13.0), so on a
+        # correctly provisioned Windows runner this step is a no-op instead of
+        # the downgrade it used to perform. 0.12.0 crashes on solution load under
+        # the .NET 10 SDK (MissingFieldException: MSBuildConstants.InvalidPathChars),
+        # after which aislop silently falls back to a per-project sweep; 0.13.0
+        # analyzes the whole solution in one pass.
+        # The step stays until every consumer has moved and both Windows runners
+        # are re-pinned (schoen-lab#2829): the shared `-g` tool directory is only
+        # deterministic once no consumer re-pins it per job. Removing it is the
+        # second half of this issue.
         shell: pwsh
         run: |
           # Keep these synchronized with the fleet analyzer pins. Run 20425's unversioned
           # install upgraded Roslynator from 0.12.0 to 0.13.0 and drifted the finding set.
-          dotnet tool update -g roslynator.dotnet.cli --version 0.12.0 --allow-downgrade
+          dotnet tool update -g roslynator.dotnet.cli --version 0.13.0 --allow-downgrade
           dotnet tool update -g JetBrains.ReSharper.GlobalTools --version 2026.2.0 --allow-downgrade
           Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:USERPROFILE ".dotnet\tools")
       # jb inspectcode loads + builds the whole solution graph (native C++ + MAUI), so it
