@@ -257,7 +257,7 @@ jobs:
       # Formatting gate: whitespace / end-of-line per .editorconfig, across all .cs in
       # the solution. (Style/analyzer categories are NOT run here: dotnet format's
       # workspace mis-reports CA1416 platform-compat on the Windows-only MAUI code,
-      # which the authoritative MSBuild build does not — see the analyzer gate below.)
+      # which the authoritative MSBuild build does not - see the analyzer gate below.)
       - name: Format check (whitespace)
         if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
@@ -371,9 +371,9 @@ jobs:
   # The Gitea-registry @schoen/aislop tarball route is RETIRED
   # (owner decision 2026-07-11, see agent-memory aislop-publish-route-retired).
   # aislop's C# LINT engine shells out to BOTH roslynator AND jb (ReSharper
-  # CLT) - installing only roslynator made the lint pass run roslynator-only
-  # and never surface the jb/* findings, a FALSE GREEN. Both are installed
-  # below. Threshold + excludes + jbProjects scope live in .aislop/config.yml.
+  # CLT). Both tools come from the Windows runner at the fleet manifest pins;
+  # the shared tools directory is on PATH. Threshold + excludes + jbProjects
+  # scope live in .aislop/config.yml.
   aislop:
     name: Lint AI-slop (aislop)
     runs-on: windows-latest
@@ -405,24 +405,6 @@ jobs:
       # (node ^22.18 || >=24.11), because `npm install` on the fork runs its
       # "prepare": "tsdown" build; below that, tsdown dies on
       # Promise.withResolvers. Not aislop's runtime floor, which is still node 18.
-      - name: Install C# lint engines (roslynator + jb / ReSharper CLT)
-        # roslynator is pinned to the fleet manifest version (0.13.0), so on a
-        # correctly provisioned Windows runner this step is a no-op instead of
-        # the downgrade it used to perform. 0.12.0 crashes on solution load under
-        # the .NET 10 SDK (MissingFieldException: MSBuildConstants.InvalidPathChars),
-        # after which aislop silently falls back to a per-project sweep; 0.13.0
-        # analyzes the whole solution in one pass.
-        # The step stays until every consumer has moved and both Windows runners
-        # are re-pinned (schoen-lab#2829): the shared `-g` tool directory is only
-        # deterministic once no consumer re-pins it per job. Removing it is the
-        # second half of this issue.
-        shell: pwsh
-        run: |
-          # Keep these synchronized with the fleet analyzer pins. Run 20425's unversioned
-          # install upgraded Roslynator from 0.12.0 to 0.13.0 and drifted the finding set.
-          dotnet tool update -g roslynator.dotnet.cli --version 0.13.0 --allow-downgrade
-          dotnet tool update -g JetBrains.ReSharper.GlobalTools --version 2026.2.0 --allow-downgrade
-          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:USERPROFILE ".dotnet\tools")
       # jb inspectcode loads + builds the whole solution graph (native C++ + MAUI), so it
       # needs the VS 2026 (v18) toolchain, not the dotnet CLI: the C++ "VCTools" workload
       # supplies the v145 platform toolset that DisplayManagerNative.vcxproj pins, and the
