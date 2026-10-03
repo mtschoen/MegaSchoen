@@ -20,6 +20,11 @@ public sealed class HookDispatcher
 
     public void Dispatch(HookPayload payload)
     {
+        if (payload.Harness is not ("claude" or "codex")
+            || payload.Harness == "codex" && payload.HookEventName is not ("UserPromptSubmit" or "PreToolUse" or "PostToolUse" or "Stop" or "Interrupt" or "SessionEnd"))
+        {
+            return;
+        }
         var sessionId = payload.SessionId;
         if (string.IsNullOrEmpty(sessionId))
         {
@@ -54,6 +59,7 @@ public sealed class HookDispatcher
                     Logger.Log($"HookDispatcher: ignoring Notification type {payload.NotificationType}");
                     break;
 
+                case "Interrupt" when payload.Harness == "codex":
                 case "Stop":
                     SetState(sessionId, payload, WaitingReason.AwaitingInput, message: null);
                     break;
@@ -93,6 +99,10 @@ public sealed class HookDispatcher
             ? existing?.Mode ?? SessionMode.Unknown
             : reportedMode;
         if (existing is not null
+            && existing.Harness == payload.Harness
+            && existing.ProcessId == payload.ProcessId
+            && existing.ProcessStartedAt == payload.ProcessStartedAt
+            && existing.TurnId == payload.TurnId
             && existing.Reason == reason
             && existing.Message == message
             && existing.Mode == mode
@@ -104,6 +114,10 @@ public sealed class HookDispatcher
 
         _store.Upsert(sessionId, new SessionEntry
         {
+            Harness = payload.Harness,
+            ProcessId = payload.ProcessId,
+            ProcessStartedAt = payload.ProcessStartedAt,
+            TurnId = payload.TurnId,
             Cwd = payload.Cwd ?? "",
             TranscriptPath = payload.TranscriptPath,
             NotifiedAt = DateTimeOffset.UtcNow,

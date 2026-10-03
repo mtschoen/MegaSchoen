@@ -205,7 +205,7 @@ app is ever to be retired.
 
 - **DisplayManagerCLI** (.NET 10 Console App) - Display CLI. Commands: list, apply, save, load, profiles, delete, config, raw.
 
-- **Claude.Core** (.NET 10 Library) - Cycler + active-sessions primitives. `ActiveSessionEnumerator` is a provider-neutral coordinator over `ISessionSource`; `ClaudeSessionSource` owns the existing Claude transcript/state/process correlation and is currently the only configured provider. The library also owns `StateStore` (`needy-sessions.json`), `SessionLivenessVerifier`, `SlugEncoder`, `SessionStateClassifier`, `SessionRefreshLoop`, the `IClaudeProcessLocator` / `IClaudeWindowFocuser` interfaces, and Windows impls (`WindowsClaudeProcessLocator`, `WindowsClaudeWindowFocuser`). Win32 interop is in `Claude.Core/Interop/`. Was originally `ClaudeCycler.Core`; renamed when scope grew beyond cycling.
+- **Claude.Core** (.NET 10 Library) - Cycler + active-sessions primitives. `ActiveSessionEnumerator` is a provider-neutral coordinator over `ISessionSource`; `ClaudeSessionSource` owns the existing Claude transcript/state/process correlation and `CodexSessionSource` consumes opt-in native Codex lifecycle records from the same store. The library also owns `StateStore` (`needy-sessions.json`), `SessionLivenessVerifier`, `SlugEncoder`, `SessionStateClassifier`, `SessionRefreshLoop`, the `IClaudeProcessLocator` / `IClaudeWindowFocuser` interfaces, and Windows impls (`WindowsClaudeProcessLocator`, `WindowsClaudeWindowFocuser`). Win32 interop is in `Claude.Core/Interop/`. Was originally `ClaudeCycler.Core`; renamed when scope grew beyond cycling.
 
 - **AgentSessionsCLI** (.NET 10 Console App, Windows + cross-platform TFMs) - Active-agent-sessions CLI, installed as `agent-sessions` on Linux sessions hosts (`claude-sessions` remains a compatibility launcher). `list` (default human / `--json` / `--json-stream`) + `focus <prefix>`. Uses `Spectre.Console` for live table.
 
@@ -322,3 +322,16 @@ To refresh the pinned binary to the current fork pin:
 CI runs the same fork at the commit pinned in `.aislop/fork-commit` (cloned + built in the aislop job; the
 Gitea-registry @schoen/aislop package route is retired). The pin is bumped by the aislop fork's sync-consumers
 workflow via PR; a manual bump is the same edit in `.aislop/fork-commit`.
+
+## Native Codex lifecycle support
+
+Codex hooks must include `harness: codex`; omitted harness values retain Claude
+compatibility. `HookProcessIdentity` binds the bridge's nearest native Codex
+ancestor to PID and process start time. `CodexSessionSource` joins only that
+identity, without cwd guessing or transcript-directory scans. The bounded
+`CodexTranscriptReader` reads native response_item/event_msg state transitions;
+turn completion and interruption are not session death. Keep native terminal
+approval notifications: Codex 0.160.0 PermissionRequest cannot distinguish
+Guardian routing from a human prompt. CLI, MAUI, Avalonia, and tray cycling share
+the Codex provider and existing focus services. Rebuild/deploy both the consumer
+and its bridge together; `capabilities` is a read-only bridge readiness command.

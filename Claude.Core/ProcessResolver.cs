@@ -53,11 +53,15 @@ public static class ProcessResolver
     // excludes the Claude desktop app's helper subprocesses (parented by the
     // desktop app's main process) and subagent invocations (parented by another
     // claude.exe).
-    public static List<ClaudeCliProcess> EnumerateClaudeCliProcesses()
+    public static List<ClaudeCliProcess> EnumerateClaudeCliProcesses() => EnumerateCliProcesses("claude", true);
+
+    public static List<ClaudeCliProcess> EnumerateCodexCliProcesses() => EnumerateCliProcesses("codex", false);
+
+    static List<ClaudeCliProcess> EnumerateCliProcesses(string name, bool requireShellParent)
     {
         var shellPids = GetShellPids();
         var results = new List<ClaudeCliProcess>();
-        foreach (var process in Process.GetProcessesByName("claude"))
+        foreach (var process in Process.GetProcessesByName(name))
         {
             using (process)
             {
@@ -65,7 +69,7 @@ public static class ProcessResolver
                 {
                     var pid = (uint)process.Id;
                     var parentPid = TryGetParentPid(pid);
-                    if (parentPid is null || !shellPids.Contains(parentPid.Value)) continue;
+                    if (parentPid is null || requireShellParent && !shellPids.Contains(parentPid.Value)) continue;
                     var cwd = TryGetProcessCwd(pid);
                     var startTime = new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero);
                     results.Add(new ClaudeCliProcess(pid, parentPid.Value, cwd, startTime));

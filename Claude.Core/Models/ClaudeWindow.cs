@@ -1,6 +1,6 @@
 namespace Claude.Core.Models;
 
-// ProcessId is the claude.exe CLI process; Window/Title belong to the parent
+// ProcessId is the native harness process; Window/Title belong to the parent
 // terminal hosting it. StartTimeUtc is the claude.exe process start time and
 // is used to disambiguate JSONLs when multiple sessions share a cwd. SessionId
 // is set ONLY for background/daemon workers that carry --session-id on their
@@ -16,4 +16,5 @@ public readonly record struct ClaudeWindow(
     string? WorkingDirectory,
     DateTimeOffset StartTimeUtc = default,
     string? SessionId = null,
-    int? SshClientPort = null);
+    int? SshClientPort = null,
+    string Harness = "claude");

@@ -51,7 +51,7 @@ static class ListCommand
 
         var stateDir = Environment.GetEnvironmentVariable("MEGASCHOEN_STATE_DIR");
         var store = string.IsNullOrWhiteSpace(stateDir) ? new StateStore() : new StateStore(stateDir);
-        return new ActiveSessionEnumerator([new ClaudeSessionSource(locator, store)]);
+        return new ActiveSessionEnumerator([new ClaudeSessionSource(locator, store), new CodexSessionSource(locator, store)]);
     }
 
     static int EmitJsonOnce(ActiveSessionEnumerator enumerator)
@@ -231,7 +231,8 @@ sealed record SnapshotDto(
     // when the session has none yet.
     string? Title,
     SubagentDto[] Subagents,
-    int? SshClientPort)
+    int? SshClientPort,
+    string Harness)
 {
     public static SnapshotDto From(SessionSnapshot snapshot) => new(
         snapshot.SessionId,
@@ -247,7 +248,8 @@ sealed record SnapshotDto(
         snapshot.WindowTitle,
         snapshot.Title,
         snapshot.Subagents.Select(s => new SubagentDto(s.AgentId, s.LastActivityUtc, s.State.ToString())).ToArray(),
-        snapshot.SshClientPort);
+        snapshot.SshClientPort,
+        snapshot.Harness);
 }
 
 sealed record SubagentDto(string AgentId, DateTimeOffset LastActivityUtc, string State);

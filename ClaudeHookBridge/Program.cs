@@ -17,6 +17,7 @@ public static class Program
 
             return arguments[0] switch
             {
+                "capabilities" => PrintCapabilities(),
                 "status" => Commands.StatusCommand.Run(),
                 "logs" => Commands.LogsCommand.Run(),
                 "check" => Commands.CheckCommand.Run(),
@@ -30,6 +31,12 @@ public static class Program
             Logger.Log($"Program.Main unhandled: {exception}");
             return 0; // hook mode must never fail Claude
         }
+    }
+
+    static int PrintCapabilities()
+    {
+        Console.WriteLine("""{"harnesses":["claude","codex"],"codex_notifications":1}""");
+        return 0;
     }
 
     static int PrintUnknownCommand(string name)
@@ -63,6 +70,7 @@ public static class Program
 
             var stateDir = Environment.GetEnvironmentVariable("MEGASCHOEN_STATE_DIR");
             var store = string.IsNullOrWhiteSpace(stateDir) ? new StateStore() : new StateStore(stateDir);
+            HookProcessIdentity.Capture(payload);
             var dispatcher = new HookDispatcher(store);
             dispatcher.Dispatch(payload);
             return 0;

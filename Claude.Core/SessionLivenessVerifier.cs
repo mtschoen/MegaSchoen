@@ -25,6 +25,10 @@ public sealed class SessionLivenessVerifier
 
     public bool IsStillWaiting(SessionEntry entry)
     {
+        if (entry.Harness == "codex")
+        {
+            return CodexTranscriptReader.Classify(entry) == SessionState.AwaitingInput;
+        }
         if (string.IsNullOrEmpty(entry.TranscriptPath) || !File.Exists(entry.TranscriptPath))
         {
             return false;

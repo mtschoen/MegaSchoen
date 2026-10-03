@@ -9,7 +9,7 @@ sealed class ClaudeWindowService
     readonly IClaudeWindowFocuser _focuser;
     readonly StateStore _store = new();
     readonly SessionLivenessVerifier _verifier = new();
-    IntPtr _lastFocused = IntPtr.Zero;
+    WindowToken _lastFocused = WindowToken.Null;
 
     public ClaudeWindowService(TrayIconService tray, IClaudeWindowFocuser focuser)
     {
@@ -27,10 +27,24 @@ sealed class ClaudeWindowService
         }
 
         var windows = ProcessResolver.EnumerateCmdExeWindows();
-        var candidates = new List<(string SessionId, CmdWindow Window, DateTimeOffset NotifiedAt)>();
+        var candidates = new List<(string SessionId, WindowToken Window, DateTimeOffset NotifiedAt)>();
         var matchedSessionIds = new HashSet<string>();
+        var codexSessions = new CodexSessionSource(new Claude.Core.Windows.WindowsClaudeProcessLocator(), _store).Enumerate();
+        foreach (var session in codexSessions)
+        {
+            var reason = session.State == SessionState.AwaitingInput ? WaitingReason.AwaitingInput : WaitingReason.Working;
+            if (!session.Window.IsZero && (filter is null ? reason.IsNeedy() : reason == filter))
+            {
+                candidates.Add((session.SessionId, session.Window, session.LastActivityUtc));
+            }
+        }
         foreach (var (id, entry) in entries)
         {
+            if (entry.Harness == "codex")
+            {
+                matchedSessionIds.Add(id);
+                continue;
+            }
             if (!_verifier.IsStillWaiting(entry))
             {
                 _store.Delete(id);
@@ -48,7 +62,7 @@ sealed class ClaudeWindowService
                     matchedSessionIds.Add(id);
                     if (includeInCycle)
                     {
-                        candidates.Add((id, window, entry.NotifiedAt));
+                        candidates.Add((id, WindowToken.FromHandle(window.WindowHandle), entry.NotifiedAt));
                     }
                 }
             }
@@ -70,12 +84,12 @@ sealed class ClaudeWindowService
 
         candidates.Sort((a, b) => a.NotifiedAt.CompareTo(b.NotifiedAt));
 
-        var lastIndex = candidates.FindIndex(c => c.Window.WindowHandle == _lastFocused);
+        var lastIndex = candidates.FindIndex(c => c.Window == _lastFocused);
         var nextIndex = (lastIndex + 1) % candidates.Count;
         var next = candidates[nextIndex];
 
-        _focuser.BringToFront(WindowToken.FromHandle(next.Window.WindowHandle));
-        _lastFocused = next.Window.WindowHandle;
+        _focuser.BringToFront(next.Window);
+        _lastFocused = next.Window;
     }
 
     static bool CwdMatches(string? windowCwd, string sessionCwd) =>

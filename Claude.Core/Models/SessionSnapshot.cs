@@ -15,6 +15,8 @@ public sealed record SessionSnapshot(
     SessionMode Mode = SessionMode.Unknown,
     string? Title = null)
 {
+    public string Harness { get; init; } = "claude";
+
     public string CurrentCwd { get; init; } = Cwd;
 
     public SessionState RollupState

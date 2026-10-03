@@ -40,8 +40,8 @@ public sealed class ClaudeSessionSource : ISessionSource
 
     public IReadOnlyList<SessionSnapshot> Enumerate()
     {
-        var liveProcesses = _locator.EnumerateLiveSessions();
-        var stateBySessionId = _store.Read();
+        var liveProcesses = _locator.EnumerateLiveSessions().Where(process => process.Harness == "claude").ToList();
+        var stateBySessionId = _store.Read().Where(pair => pair.Value.Harness == "claude").ToDictionary();
 
         // Processes that carry an authoritative session id (background/daemon
         // workers) are surfaced by id in the pass below; only anonymous
@@ -68,7 +68,7 @@ public sealed class ClaudeSessionSource : ISessionSource
     // sessions (transcripts on disk ∪ StateStore entries, keyed by real session
     // id), caps them to the live-process count, and emits a snapshot each.
     List<SessionSnapshot> BuildCwdSessions(
-        string cwd, List<ClaudeWindow> procs, IReadOnlyDictionary<string, SessionEntry> stateBySessionId)
+        string cwd, List<ClaudeWindow> procs, Dictionary<string, SessionEntry> stateBySessionId)
     {
         var slugDir = Path.Combine(_projectsRoot, SlugEncoder.Encode(cwd));
 
@@ -265,7 +265,7 @@ public sealed class ClaudeSessionSource : ISessionSource
     // which is often just the daemon's home dir.
     void AddAuthoritativeIdSessions(
         IReadOnlyList<ClaudeWindow> liveProcesses,
-        IReadOnlyDictionary<string, SessionEntry> stateBySessionId,
+        Dictionary<string, SessionEntry> stateBySessionId,
         List<SessionSnapshot> snapshots)
     {
         var emitted = new HashSet<string>(snapshots.Select(s => s.SessionId), StringComparer.OrdinalIgnoreCase);

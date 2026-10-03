@@ -38,6 +38,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IClaudeProcessLocator, WindowsClaudeProcessLocator>();
         builder.Services.AddSingleton<StateStore>();
         builder.Services.AddSingleton<ISessionSource, ClaudeSessionSource>();
+        builder.Services.AddSingleton<ISessionSource, CodexSessionSource>();
         builder.Services.AddSingleton<ActiveSessionEnumerator>(services =>
             new ActiveSessionEnumerator(services.GetServices<ISessionSource>()));
         builder.Services.AddTransient<ViewModels.SessionsPageViewModel>();

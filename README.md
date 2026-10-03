@@ -3,7 +3,7 @@
 Dumping ground for various cross-platform utilities. Two functions live here today:
 
 - **Display Manager** (Windows-only) - save and switch between monitor configurations.
-- **Claude Sessions** (Windows + Linux) - a live dashboard for active Claude Code sessions.
+- **Claude Sessions** (Windows + Linux) - a live dashboard for active Claude Code and opt-in native Codex sessions.
 
 ## Display Manager (Windows-only)
 
@@ -136,3 +136,40 @@ compatibility launcher for existing remote-host configurations.
 ## License
 
 MIT
+
+## Native Codex sessions
+
+The existing ClaudeHookBridge also accepts lifecycle input carrying
+`"harness": "codex"`. Use schoen-lab's opt-in `codex-notifications` feature to
+discover the existing Claude bridge command and provision passive native hooks.
+Deploy both the bridge and dashboard from this revision first; a standalone
+bridge update cannot teach an older dashboard about Codex. `ClaudeHookBridge
+capabilities` reports `codex_notifications: 1` for installer readiness checks.
+On Windows build the full solution with Visual Studio 18 MSBuild so the embedded
+bridge and the app stay together. On Linux build/deploy ClaudeHookBridge,
+AgentSessionsCLI, and the Avalonia dashboard with .NET 10.
+
+Codex records use the existing per-session StateStore with an explicit harness,
+PID, process start identity, native transcript path, and turn id. Legacy records
+without a harness remain Claude records. CodexSessionSource requires that exact
+native process to remain alive, including when multiple sessions share a working
+directory. Focus uses the existing Windows terminal/ancestor-window and Linux
+PID/KWin routing when the attached native owner has a resolvable terminal
+ancestor. A shared daemon may not identify the exact interactive TUI window;
+focus support depends on that owner-to-terminal mapping. CLI JSON and remote
+snapshots retain the harness field.
+
+Working and AwaitingInput states come from native lifecycle hooks and a bounded
+256 KiB tail of the native response_item/event_msg JSONL. Later recognized
+transcript events supersede older hooks; trailing metadata and partial writes
+are ignored. Task completion and interruption mean AwaitingInput, not process
+death. SessionEnd removes the state record; process disappearance hides a stale
+record. A session appears after its first forwarded hook, without scanning Codex
+history or copying transcripts into Claude folders.
+
+PermissionRequest in Codex 0.160.0 runs before automated versus human approval
+routing and provides no reliable human-wait flag. This integration therefore
+keeps native terminal approval notifications and does not synthesize a permission
+badge. Hook trust remains a native `/hooks` review step. Test or replay bridge
+input with `MEGASCHOEN_STATE_DIR` and `LOCALAPPDATA` directed to a disposable
+folder; the live app does not need to be restarted for isolated CLI verification.

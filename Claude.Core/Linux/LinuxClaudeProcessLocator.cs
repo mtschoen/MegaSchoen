@@ -16,7 +16,8 @@ public sealed class LinuxClaudeProcessLocator : IClaudeProcessLocator
         {
             // Match on comm ONLY. The args of child shells (e.g. CI-poll one-liners)
             // can contain "claude" paths and would false-positive on an args match.
-            if (!string.Equals(_proc.ReadComm(pid), "claude", StringComparison.Ordinal)) continue;
+            var harness = _proc.ReadComm(pid);
+            if (harness is not ("claude" or "codex")) continue;
 
             var cwd = _proc.ReadCwd(pid);
             if (string.IsNullOrEmpty(cwd)) continue;             // need a cwd to map to a slug
@@ -38,7 +39,8 @@ public sealed class LinuxClaudeProcessLocator : IClaudeProcessLocator
                 Title: string.Empty,
                 WorkingDirectory: cwd,
                 StartTimeUtc: DateTimeOffset.FromUnixTimeSeconds(startEpoch),
-                SshClientPort: sshClientPort));
+                SshClientPort: sshClientPort,
+                Harness: harness));
         }
         return result;
     }

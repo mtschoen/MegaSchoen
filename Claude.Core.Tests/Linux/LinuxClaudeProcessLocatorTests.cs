@@ -26,10 +26,12 @@ public class LinuxClaudeProcessLocatorTests
     }
 
     [TestMethod]
-    public void EnumerateWindows_ReturnsOnlyCommClaude_WithCwdAndStartTime()
+    [DataRow("claude")]
+    [DataRow("codex")]
+    public void EnumerateWindows_ReturnsOnlyNativeHarness_WithCwdAndStartTime(string harness)
     {
         var fake = new FakeProc();
-        fake.Procs[2572000] = ("claude", "/home/schoen/pr-crew", 200);          // start = 1_000_000 + 2s
+        fake.Procs[2572000] = (harness, "/home/schoen/pr-crew", 200);          // start = 1_000_000 + 2s
         fake.Procs[2680058] = ("bash", "/home/schoen/git-wizard", 300);          // child shell — must be excluded
         fake.Procs[999] = ("claude", null, 100);                             // no cwd — must be excluded
 
@@ -40,6 +42,7 @@ public class LinuxClaudeProcessLocatorTests
         var w = windows[0];
         Assert.AreEqual("/home/schoen/pr-crew", w.WorkingDirectory);
         Assert.AreEqual((uint)2572000, w.ProcessId);
+        Assert.AreEqual(harness, w.Harness);
         Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(1_000_002), w.StartTimeUtc);
         // On Linux the token carries the claude PID for the KWin-based focuser.
         Assert.IsFalse(w.Window.IsZero);

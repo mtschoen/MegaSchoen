@@ -4,6 +4,18 @@ namespace Claude.Core.Models;
 
 public sealed class HookPayload
 {
+    [JsonPropertyName("harness")]
+    public string Harness { get; set; } = "claude";
+
+    [JsonPropertyName("process_id")]
+    public uint? ProcessId { get; set; }
+
+    [JsonPropertyName("process_started_at")]
+    public DateTimeOffset? ProcessStartedAt { get; set; }
+
+    [JsonPropertyName("turn_id")]
+    public string? TurnId { get; set; }
+
     [JsonPropertyName("session_id")]
     public string? SessionId { get; set; }
 

@@ -7,7 +7,10 @@ public sealed class WindowsClaudeProcessLocator : IClaudeProcessLocator
     public IReadOnlyList<ClaudeWindow> EnumerateLiveSessions()
     {
         // Foreground sessions: shell-parented claude.exe, possibly with a window.
-        var processes = ProcessResolver.EnumerateClaudeCliProcesses();
+        var claudeProcesses = ProcessResolver.EnumerateClaudeCliProcesses();
+        var codexProcesses = ProcessResolver.EnumerateCodexCliProcesses();
+        var codexIds = codexProcesses.Select(process => process.Pid).ToHashSet();
+        var processes = claudeProcesses.Concat(codexProcesses).ToList();
         var terminalsByCmdPid = ProcessResolver.GetTerminalWindowsByCmdPid();
         var visibleWindowsByPid = ProcessResolver.GetVisibleTopLevelWindowsByPid();
         var explorerPids = ProcessResolver.GetExplorerPids();
@@ -41,7 +44,8 @@ public sealed class WindowsClaudeProcessLocator : IClaudeProcessLocator
                 Window: window,
                 Title: title,
                 WorkingDirectory: process.WorkingDirectory,
-                StartTimeUtc: process.StartTimeUtc));
+                StartTimeUtc: process.StartTimeUtc,
+                Harness: codexIds.Contains(process.Pid) ? "codex" : "claude"));
         }
 
         // Background/daemon workers ("claude agents" / /bg): windowless, but they

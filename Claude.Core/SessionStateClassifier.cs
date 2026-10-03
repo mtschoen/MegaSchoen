@@ -6,6 +6,10 @@ public static class SessionStateClassifier
 {
     public static SessionState Classify(SessionEntry? stateEntry, string transcriptPath)
     {
+        if (stateEntry?.Harness == "codex")
+        {
+            return CodexTranscriptReader.Classify(stateEntry);
+        }
         if (!string.IsNullOrEmpty(transcriptPath)
             && File.Exists(transcriptPath)
             && SessionLivenessVerifier.HasSuccessfulWrapCompletion(transcriptPath))

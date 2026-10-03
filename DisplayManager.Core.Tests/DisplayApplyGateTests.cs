@@ -3,6 +3,8 @@ namespace DisplayManager.Core.Tests;
 [TestClass]
 public class DisplayApplyGateTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public void Apply_WhenAvailable_ReturnsActionResult()
     {
@@ -33,7 +35,7 @@ public class DisplayApplyGateTests
         var droppedApplyExecuted = false;
         try
         {
-            Assert.IsTrue(applyEntered.Task.Wait(TimeSpan.FromSeconds(5)));
+            await applyEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
             dropped = gate.Apply(() =>
             {
                 droppedApplyExecuted = true;

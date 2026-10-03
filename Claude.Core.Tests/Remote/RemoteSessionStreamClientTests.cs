@@ -39,7 +39,7 @@ public class RemoteSessionStreamClientTests
             firstSnapshot.TrySetResult();
         };
 
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         var run = client.RunAsync(cts.Token);
         fake.Emit("""[{"SessionId":"abc","Cwd":"/home/schoen/pr-crew","CurrentCwd":"/home/schoen/pr-crew/other","TranscriptPath":"/x","LastActivityUtc":"2026-05-24T03:00:00+00:00","State":"PendingPermission","RollupState":"PendingPermission","PendingMessage":null,"WindowTitle":"t","Subagents":[]}]""");
         await firstSnapshot.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
@@ -65,7 +65,7 @@ public class RemoteSessionStreamClientTests
         client.ConnectionStateChanged += state => states.Add(state);
         client.SnapshotReceived += _ => firstSnapshot.TrySetResult();
 
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         var run = client.RunAsync(cts.Token);
 
         // ssh spawned but nothing received yet: an unreachable host looks
