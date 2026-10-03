@@ -12,6 +12,9 @@ public partial class LayoutEditorViewModel : INotifyPropertyChanged
     readonly SavedDisplayProfile _preset;
     readonly LayoutDraftStore _draftStore;
     readonly LayoutCommitService _commitService;
+    readonly Func<int, int, List<DisplayMode>> _modesProvider;
+    readonly Func<List<DisplayManager.Core.DisplayInfo>> _liveDisplaysProvider;
+    string _modesMessage = "";
 
     LayoutDraft _draft = new();
     MonitorRectViewModel? _selected;
@@ -54,11 +57,15 @@ public partial class LayoutEditorViewModel : INotifyPropertyChanged
 
     public LayoutEditorViewModel(SavedDisplayProfile preset,
         LayoutDraftStore? draftStore = null,
-        LayoutCommitService? commitService = null)
+        LayoutCommitService? commitService = null,
+        Func<int, int, List<DisplayMode>>? modesProvider = null,
+        Func<List<DisplayManager.Core.DisplayInfo>>? liveDisplaysProvider = null)
     {
         _preset = preset;
         _draftStore = draftStore ?? new LayoutDraftStore();
         _commitService = commitService ?? new LayoutCommitService();
+        _modesProvider = modesProvider ?? DisplayManager.Core.DisplayManager.GetSupportedModes;
+        _liveDisplaysProvider = liveDisplaysProvider ?? DisplayManager.Core.DisplayManager.GetAllDisplays;
 
         Title = $"Edit Layout — {preset.Name}";
 
@@ -70,8 +77,13 @@ public partial class LayoutEditorViewModel : INotifyPropertyChanged
         RotateCommand = new Command<string>(RotateSelected);
         RemoveSelectedCommand = new Command(RemoveSelected, () => HasSelection && Monitors.Count > 1);
 
-        _ = InitializeAsync();
+        Initialization = InitializeAsync();
     }
+
+    public Task Initialization { get; }
+    public bool HasAvailableModes => AvailableModes.Count > 0;
+    public bool HasModesMessage => ModesMessage.Length > 0;
+    public string ModesMessage => _modesMessage;
 
     public string Title { get; }
     public ObservableCollection<MonitorRectViewModel> Monitors { get; } = [];
@@ -312,17 +324,25 @@ public partial class LayoutEditorViewModel : INotifyPropertyChanged
     {
         AddableMonitors.Clear();
 #if WINDOWS
-        var present = _draft.Displays
-            .Select(d => (d.EdidManufactureId, d.EdidProductCodeId, d.EdidSerialNumber))
-            .ToHashSet();
-        foreach (var live in DisplayManager.Core.DisplayManager.GetAllDisplays()
-            .Where(d => d.IsActive && d.Width > 0 && d.Height > 0))
+        try
         {
-            if (present.Contains((live.EdidManufactureId, live.EdidProductCodeId, live.EdidSerialNumber)))
+            var present = _draft.Displays
+                .Select(display => (display.EdidManufactureId,
+                    display.EdidProductCodeId, display.EdidSerialNumber))
+                .ToHashSet();
+            foreach (var live in _liveDisplaysProvider()
+                .Where(display => display.IsActive && display.Width > 0 && display.Height > 0))
             {
-                continue;
+                if (present.Contains((live.EdidManufactureId, live.EdidProductCodeId, live.EdidSerialNumber)))
+                {
+                    continue;
+                }
+                AddableMonitors.Add(ConfigFromLive(live));
             }
-            AddableMonitors.Add(ConfigFromLive(live));
+        }
+        catch (Exception exception) when (exception is EntryPointNotFoundException or DllNotFoundException)
+        {
+            DisplayManager.Core.DiagnosticLog.Log($"Layout editor live display query unavailable: {exception}");
         }
 #endif
     }

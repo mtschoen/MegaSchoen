@@ -44,11 +44,15 @@
                     <Picker x:Name="ModePicker"
                             ItemsSource="{Binding AvailableModes}"
                             SelectedIndexChanged="OnModeSelected"
-                            Title="Choose a supported mode">
+                            Title="Choose a supported mode"
+                            IsEnabled="{Binding HasAvailableModes}">
                         <Picker.ItemDisplayBinding>
                             <Binding Path="." Converter="{StaticResource DisplayModeConverter}" />
                         </Picker.ItemDisplayBinding>
                     </Picker>
+                    <Label Text="{Binding ModesMessage}"
+                           IsVisible="{Binding HasModesMessage}"
+                           LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
                 <BoxView HeightRequest="1" Color="{StaticResource Gray400}" Margin="0,4" />

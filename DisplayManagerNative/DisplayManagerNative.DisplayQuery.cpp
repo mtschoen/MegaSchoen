@@ -197,3 +197,89 @@ int GetAllDisplaysJson(char *buffer, int bufferSize)
     strcpy_s(buffer, bufferSize, jsonString.c_str());
     return jsonLength;
 }
+
+int GetSupportedModesJson(int edidManufactureId, int edidProductCodeId, char *buffer, int bufferSize)
+{
+    if (!buffer || bufferSize <= 0)
+    {
+        return -1;
+    }
+
+    UINT32 pathCount = 0;
+    UINT32 modeCount = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
+    {
+        return -2;
+    }
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr) !=
+        ERROR_SUCCESS)
+    {
+        return -3;
+    }
+
+    std::wstring gdiName;
+    for (UINT32 index = 0; index < pathCount; index++)
+    {
+        DISPLAYCONFIG_TARGET_DEVICE_NAME targetName = {};
+        targetName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        targetName.header.size = sizeof(targetName);
+        targetName.header.adapterId = paths[index].targetInfo.adapterId;
+        targetName.header.id = paths[index].targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&targetName.header) != ERROR_SUCCESS)
+        {
+            continue;
+        }
+        if (targetName.edidManufactureId != edidManufactureId || targetName.edidProductCodeId != edidProductCodeId)
+        {
+            continue;
+        }
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME sourceName = {};
+        sourceName.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        sourceName.header.size = sizeof(sourceName);
+        sourceName.header.adapterId = paths[index].sourceInfo.adapterId;
+        sourceName.header.id = paths[index].sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&sourceName.header) == ERROR_SUCCESS)
+        {
+            gdiName = sourceName.viewGdiDeviceName;
+        }
+        break;
+    }
+    if (gdiName.empty())
+    {
+        return -4;
+    }
+
+    std::set<std::tuple<int, int, int>> seen;
+    auto modesArray = json::array();
+    DEVMODEW deviceMode = {};
+    deviceMode.dmSize = sizeof(deviceMode);
+    for (DWORD index = 0; EnumDisplaySettingsExW(gdiName.c_str(), index, &deviceMode, 0); index++)
+    {
+        auto width = static_cast<int>(deviceMode.dmPelsWidth);
+        auto height = static_cast<int>(deviceMode.dmPelsHeight);
+        auto refreshRate = static_cast<int>(deviceMode.dmDisplayFrequency);
+        if (width == 0 || height == 0)
+        {
+            continue;
+        }
+        if (!seen.insert(std::make_tuple(width, height, refreshRate)).second)
+        {
+            continue;
+        }
+        json mode;
+        mode["width"] = width;
+        mode["height"] = height;
+        mode["refreshRate"] = static_cast<double>(refreshRate);
+        modesArray.push_back(mode);
+    }
+    auto jsonString = modesArray.dump(2);
+    auto jsonLength = static_cast<int>(jsonString.length());
+    if (jsonLength >= bufferSize)
+    {
+        return -(jsonLength + 1);
+    }
+    strcpy_s(buffer, bufferSize, jsonString.c_str());
+    return jsonLength;
+}

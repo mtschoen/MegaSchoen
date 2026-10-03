@@ -93,32 +93,37 @@ public static class DisplayManager
 
     /// <summary>
     /// Enumerates the supported display modes for a monitor identified by EDID.
-    /// Returns an empty list if the monitor is not currently active or on error.
+    /// Returns an empty list if the monitor is not currently active, if the native
+    /// library or export is unavailable, or on query/JSON failure.
     /// </summary>
-    public static List<DisplayMode> GetSupportedModes(int edidManufactureId, int edidProductCodeId)
+    public static List<DisplayMode> GetSupportedModes(int edidManufactureId, int edidProductCodeId) =>
+        GetSupportedModes(edidManufactureId, edidProductCodeId, GetSupportedModesJson);
+
+    internal static List<DisplayMode> GetSupportedModes(
+        int edidManufactureId,
+        int edidProductCodeId,
+        Func<int, int, byte[], int, int> enumerateModes)
     {
         const int bufferSize = 64 * 1024;
         var buffer = new byte[bufferSize];
-
         try
         {
-            var result = GetSupportedModesJson(edidManufactureId, edidProductCodeId, buffer, bufferSize);
-            if (result < 0)
+            var result = enumerateModes(edidManufactureId, edidProductCodeId, buffer, bufferSize);
+            if (result <= 0)
             {
                 DiagnosticLog.Log(
                     $"DisplayManager.GetSupportedModes(edid {edidManufactureId}/{edidProductCodeId}): native enumeration failed with code {result}.");
                 return [];
             }
-
             var jsonString = System.Text.Encoding.UTF8.GetString(buffer, 0, result);
             var modes = JsonSerializer.Deserialize<DisplayMode[]>(jsonString, JsonOptions);
             return modes?.ToList() ?? [];
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or
+            EntryPointNotFoundException or DllNotFoundException)
         {
-            // Malformed JSON from the native layer: degrade gracefully. Any
-            // other (unexpected) failure propagates so it stays diagnosable.
-            DiagnosticLog.Log($"DisplayManager.GetSupportedModes(edid {edidManufactureId}/{edidProductCodeId}): malformed native JSON: {exception.Message}");
+            DiagnosticLog.Log(
+                $"DisplayManager.GetSupportedModes(edid {edidManufactureId}/{edidProductCodeId}): {exception.GetType().Name}: {exception.Message}");
             return [];
         }
     }

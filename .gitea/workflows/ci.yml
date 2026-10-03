@@ -207,7 +207,16 @@ jobs:
       - name: Test display manager core and CLI cooldown
         if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
-        run: dotnet test DisplayManager.Core.Tests/DisplayManager.Core.Tests.csproj -c Release --no-build -v normal
+        run: |
+          $env:MEGASCHOEN_NATIVE_TEST_DLL = (Resolve-Path DisplayManagerNative\bin\x64\Release\DisplayManagerNative.dll).Path
+          dotnet test DisplayManager.Core.Tests/DisplayManager.Core.Tests.csproj -c Release --no-build -v normal
+          if ($LASTEXITCODE -ne 0) { throw "Display manager core tests failed." }
+      - name: Test layout editor mode failures without hardware calls
+        if: steps.changed-files.outputs.pin_only != 'true'
+        shell: pwsh
+        run: |
+          dotnet test MegaSchoen.UITests/MegaSchoen.UITests.csproj -c Release --no-build --filter FullyQualifiedName~LayoutEditorModesTests -v normal
+          if ($LASTEXITCODE -ne 0) { throw "Layout editor mode failure tests failed." }
 
   lint:
     name: Lint C# (format + analyzers)

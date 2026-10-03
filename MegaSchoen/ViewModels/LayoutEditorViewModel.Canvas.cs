@@ -271,15 +271,36 @@ public partial class LayoutEditorViewModel
     void LoadAvailableModesForSelection()
     {
         AvailableModes.Clear();
-        if (_selected is null) return;
-#if WINDOWS
-        var modes = DisplayManager.Core.DisplayManager.GetSupportedModes(
-            _selected.Config.EdidManufactureId, _selected.Config.EdidProductCodeId);
-        foreach (var mode in modes)
+        _modesMessage = "";
+        try
         {
-            AvailableModes.Add(mode);
+            if (_selected is null)
+            {
+                return;
+            }
+            var modes = _modesProvider(
+                _selected.Config.EdidManufactureId, _selected.Config.EdidProductCodeId);
+            foreach (var mode in modes)
+            {
+                AvailableModes.Add(mode);
+            }
+            if (AvailableModes.Count == 0)
+            {
+                _modesMessage = "Supported modes are unavailable for this monitor. The saved resolution and refresh rate are unchanged.";
+            }
         }
-#endif
+        catch (Exception exception)
+        {
+            AvailableModes.Clear();
+            _modesMessage = "Supported modes are unavailable. The saved resolution and refresh rate are unchanged.";
+            DisplayManager.Core.DiagnosticLog.Log($"Layout editor modes query failed: {exception}");
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(HasAvailableModes));
+            OnPropertyChanged(nameof(ModesMessage));
+            OnPropertyChanged(nameof(HasModesMessage));
+        }
     }
 
     /// <summary>Apply a chosen resolution/refresh to the selected monitor (from the Advanced panel).</summary>
