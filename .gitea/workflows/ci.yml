@@ -292,7 +292,7 @@ jobs:
       # Runner-image contract: the host-mode Windows image is provisioned outside
       # this repository and must expose this validated version on PATH. Bump only
       # after re-validating the finding set against DisplayManagerNative.
-      CPPCHECK_VERSION: "2.19.0"
+      CPPCHECK_VERSION: "2.22.0"
     steps:
       - uses: actions/checkout@v4
       - name: Determine changed files (pin-only PR early exit)
