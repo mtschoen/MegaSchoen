@@ -446,9 +446,10 @@ jobs:
         # Cloned outside the workspace so aislop does not scan the fork's own source.
         # From Gitea (canonical, always current), not the github.com mirror (can lag
         # behind by many commits, so a freshly bumped pin can be absent there).
-        # The fork is a pnpm workspace (packageManager pnpm@10.28.0 + pnpm-lock.yaml);
-        # npm chokes on it on some npm versions, so install via pnpm through npx -y
-        # (hermetic - no corepack or preinstalled pnpm needed).
+        # The fork is a pnpm workspace (packageManager pnpm@12.14.0 + pnpm-lock.yaml).
+        # The fleet image bakes pnpm 12.14.0 via corepack; the prepare call activates
+        # it offline there, and the version assertion fails loudly on any runner
+        # where the baked pnpm is absent (no job-time npm download).
         run: |
           git clone https://gitea.fleet.sticktoitive.net/schoen/aislop.git "$env:RUNNER_TEMP\aislop"
           if ($LASTEXITCODE -ne 0) { throw "aislop fork clone failed ($LASTEXITCODE)" }
@@ -457,7 +458,11 @@ jobs:
           git -C "$env:RUNNER_TEMP\aislop" log -1 --format="aislop fork @ %h %s"
           Push-Location "$env:RUNNER_TEMP\aislop"
           try {
-            npx -y pnpm@10.28.0 install --frozen-lockfile
+            corepack enable 2>$null
+            corepack prepare pnpm@12.14.0 --activate 2>$null
+            $pnpmVersion = (pnpm --version).Trim()
+            if ($pnpmVersion -ne "12.14.0") { throw "pnpm 12.14.0 required, found '$pnpmVersion'" }
+            pnpm install --frozen-lockfile
             if ($LASTEXITCODE -ne 0) { throw "aislop fork install/build failed ($LASTEXITCODE)" }
           } finally {
             Pop-Location
