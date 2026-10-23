@@ -31,8 +31,8 @@ public class LinuxClaudeProcessLocatorTests
     public void EnumerateWindows_ReturnsOnlyNativeHarness_WithCwdAndStartTime(string harness)
     {
         var fake = new FakeProc();
-        fake.Procs[2572000] = (harness, "/home/schoen/pr-crew", 200);          // start = 1_000_000 + 2s
-        fake.Procs[2680058] = ("bash", "/home/schoen/git-wizard", 300);          // child shell — must be excluded
+        fake.Procs[2572000] = (harness, "/home/example/pr-crew", 200);          // start = 1_000_000 + 2s
+        fake.Procs[2680058] = ("bash", "/home/example/git-wizard", 300);          // child shell — must be excluded
         fake.Procs[999] = ("claude", null, 100);                             // no cwd — must be excluded
 
         var sut = new LinuxClaudeProcessLocator(fake);
@@ -40,7 +40,7 @@ public class LinuxClaudeProcessLocatorTests
 
         Assert.HasCount(1, windows);
         var w = windows[0];
-        Assert.AreEqual("/home/schoen/pr-crew", w.WorkingDirectory);
+        Assert.AreEqual("/home/example/pr-crew", w.WorkingDirectory);
         Assert.AreEqual((uint)2572000, w.ProcessId);
         Assert.AreEqual(harness, w.Harness);
         Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(1_000_002), w.StartTimeUtc);
@@ -53,7 +53,7 @@ public class LinuxClaudeProcessLocatorTests
     public void EnumerateWindows_PopulatesSshClientPort_FromEnviron()
     {
         var fake = new FakeProc();
-        fake.Procs[4242] = ("claude", "/home/schoen/site", 200);
+        fake.Procs[4242] = ("claude", "/home/example/site", 200);
         fake.Environs[4242] = "PATH=/usr/bin\0SSH_CONNECTION=10.0.0.5 51000 10.0.0.9 22\0";
 
         var windows = new LinuxClaudeProcessLocator(fake).EnumerateLiveSessions();
@@ -66,8 +66,8 @@ public class LinuxClaudeProcessLocatorTests
     public void EnumerateWindows_NoSshConnection_LeavesPortNull()
     {
         var fake = new FakeProc();
-        fake.Procs[4243] = ("claude", "/home/schoen/site", 200);
-        fake.Environs[4243] = "PATH=/usr/bin\0HOME=/home/schoen\0";
+        fake.Procs[4243] = ("claude", "/home/example/site", 200);
+        fake.Environs[4243] = "PATH=/usr/bin\0HOME=/home/example\0";
 
         var windows = new LinuxClaudeProcessLocator(fake).EnumerateLiveSessions();
 

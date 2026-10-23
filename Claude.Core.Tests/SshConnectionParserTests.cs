@@ -10,7 +10,7 @@ public class SshConnectionParserTests
     public void TryParseClientPort_ExtractsSecondField()
     {
         // SSH_CONNECTION = "<clientIp> <clientPort> <serverIp> <serverPort>"
-        var env = Environ("PATH=/usr/bin", "SSH_CONNECTION=192.168.1.50 54321 192.168.1.9 22", "HOME=/home/schoen");
+        var env = Environ("PATH=/usr/bin", "SSH_CONNECTION=192.168.1.50 54321 192.168.1.9 22", "HOME=/home/example");
         Assert.IsTrue(SshConnectionParser.TryParseClientPort(env, out var port));
         Assert.AreEqual(54321, port);
     }
@@ -26,7 +26,7 @@ public class SshConnectionParserTests
     [TestMethod]
     public void TryParseClientPort_NoSshConnection_ReturnsFalse()
     {
-        var env = Environ("PATH=/usr/bin", "HOME=/home/schoen");
+        var env = Environ("PATH=/usr/bin", "HOME=/home/example");
         Assert.IsFalse(SshConnectionParser.TryParseClientPort(env, out var port));
         Assert.AreEqual(0, port);
     }

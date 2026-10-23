@@ -363,7 +363,7 @@ public class ActiveSessionEnumeratorTests
         });
 
         var locator = new FakeProcessLocator();
-        locator.Sessions.Add(BackgroundProc(5001, "bg-674a8820", @"C:\Users\mtsch"));
+        locator.Sessions.Add(BackgroundProc(5001, "bg-674a8820", @"C:\Users\example"));
 
         var result = new ActiveSessionEnumerator(locator, store, fixture.Root, fixture.GetCreationTimeUtc).Enumerate();
 
