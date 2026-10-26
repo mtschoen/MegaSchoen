@@ -13,6 +13,9 @@ public class RemoteSessionStreamClientTests
         public bool Started;
         public void Emit(string line) => _lines.Writer.TryWrite(line);
         public void EndStream() => _lines.Writer.TryComplete();
+        // Method group, not a lambda: a closure over the disposed `using` local
+        // would trip the closure-access inspection.
+        public FakeStreamProcess Create() => this;
         public void Start() => Started = true;
         public async IAsyncEnumerable<string> ReadLinesAsync(
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
@@ -26,13 +29,13 @@ public class RemoteSessionStreamClientTests
     [TestMethod]
     public async Task EmitsSnapshots_TaggedWithHost()
     {
-        var fake = new FakeStreamProcess();
+        using var fake = new FakeStreamProcess();
         var received = new List<IReadOnlyList<SessionSnapshot>>();
         // Signal on receipt instead of sleeping a fixed delay: RunAsync reads the
         // emitted line on a thread-pool continuation, which a loaded CI runner does
         // not reliably finish inside a fixed window (the source of the flake).
         var firstSnapshot = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var client = new RemoteSessionStreamClient("llamabox", () => fake);
+        var client = new RemoteSessionStreamClient("llamabox", fake.Create);
         client.SnapshotReceived += snaps =>
         {
             received.Add(snaps);
@@ -58,10 +61,10 @@ public class RemoteSessionStreamClientTests
     [TestMethod]
     public async Task ConnectedState_ReportedOnFirstParsedLine_NotOnProcessStart()
     {
-        var fake = new FakeStreamProcess();
+        using var fake = new FakeStreamProcess();
         var states = new List<RemoteConnectionState>();
         var firstSnapshot = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var client = new RemoteSessionStreamClient("llamabox", () => fake);
+        var client = new RemoteSessionStreamClient("llamabox", fake.Create);
         client.ConnectionStateChanged += state => states.Add(state);
         client.SnapshotReceived += _ => firstSnapshot.TrySetResult();
 

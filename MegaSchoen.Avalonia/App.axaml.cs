@@ -100,6 +100,12 @@ public class App : Application
             desktop.Shutdown();
         };
 
+        // The Application owns the icon once SetIcons attaches it.
+        TrayIcon.SetIcons(this, [CreateTrayIcon(showItem, exitItem)]);
+    }
+
+    TrayIcon CreateTrayIcon(NativeMenuItem showItem, NativeMenuItem exitItem)
+    {
         var trayIcon = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://MegaSchoen.Avalonia/Assets/appicon.png"))),
@@ -107,8 +113,7 @@ public class App : Application
             Menu = new NativeMenu { Items = { showItem, exitItem } }
         };
         trayIcon.Clicked += (_, _) => ShowMainWindow();
-
-        TrayIcon.SetIcons(this, [trayIcon]);
+        return trayIcon;
     }
 
     void ShowMainWindow()

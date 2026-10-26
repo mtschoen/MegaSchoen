@@ -441,6 +441,23 @@ jobs:
           Write-Host "Using MSBuild: $msbuild"
           & $msbuild MegaSchoen.sln -p:Configuration=Debug -restore -nologo -v:minimal -m
           if ($LASTEXITCODE -ne 0) { throw "Solution build failed ($LASTEXITCODE)" }
+      # roslynator (run by aislop as `roslynator analyze MegaSchoen.sln`) loads projects
+      # through the dotnet-CLI MSBuild, which has no $(VCTargetsPath). MegaSchoen and
+      # DisplayManagerCLI reference DisplayManagerNative.vcxproj, so without it those
+      # projects fail to load and are reported as not analyzed. MSBuild reads environment
+      # variables as properties, so point VCTargetsPath at the VS C++ targets folder.
+      - name: Point roslynator at the VS C++ targets (VCTargetsPath)
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installPath = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          if (-not $installPath) { throw "Visual Studio with the C++ tools (VC.Tools.x86.x64) not found via vswhere." }
+          $vcTargets = Join-Path $installPath "MSBuild\Microsoft\VC\v180\"
+          if (-not (Test-Path (Join-Path $vcTargets "Microsoft.Cpp.Default.props"))) {
+            throw "Microsoft.Cpp.Default.props not found under $vcTargets"
+          }
+          Write-Host "VCTargetsPath: $vcTargets"
+          "VCTargetsPath=$vcTargets" | Add-Content $env:GITHUB_ENV
       - name: Build C#/C++-capable aislop (pinned fork commit)
         shell: pwsh
         # Cloned outside the workspace so aislop does not scan the fork's own source.
@@ -489,7 +506,26 @@ jobs:
             }
             $infos = @($report.diagnostics | Where-Object { $_.severity -eq 'info' }).Count
             Write-Host "  plus $infos info-level indicators (report-only, no score impact)"
-            Write-Host "::error::aislop score $($report.score) below failBelow"; exit 1
+            # aislop ci also exits 1 with a perfect score when an engine failed, a
+            # required tool is missing (lint.csharp.projectEvaluation implies
+            # ci.failOnMissingTools), or a C# analyzer pass left a solution project
+            # unanalyzed. Those live in the per-engine records, so print them too.
+            $reasons = @()
+            foreach ($engine in $report.engines.PSObject.Properties) {
+              $record = $engine.Value
+              if ($record.failed) { $reasons += "engine $($engine.Name) failed" }
+              if ($record.missingTools) { $reasons += "engine $($engine.Name) missing tools: $($record.missingTools -join ', ')" }
+              foreach ($execution in @($record.executions)) {
+                if ($execution -and $execution.status -ne 'ran') {
+                  $reasons += "$($execution.tool) $($execution.status): $($execution.reason)"
+                }
+              }
+            }
+            foreach ($reason in $reasons) { Write-Host "  [gate] $reason" }
+            if ($findings.Count -eq 0 -and $reasons.Count -eq 0) {
+              Write-Host "  no scored finding or engine record explains the exit code; inspect the JSON report"
+            }
+            Write-Host "::error::aislop ci exited $gate (score $($report.score), $($findings.Count) scored finding(s), $($reasons.Count) engine or tool reason(s))"; exit 1
           }
           "GATE_STATE=success" | Add-Content $env:GITHUB_ENV
       # Surfaces the score in the PR's checks list (context aislop/score, e.g.

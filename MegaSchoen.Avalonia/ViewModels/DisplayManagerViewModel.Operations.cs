@@ -73,9 +73,9 @@ public sealed partial class DisplayManagerViewModel
         });
     }
 
-    public async Task ApplyProfileAsync(DisplayProfileCardViewModel card)
+    public Task ApplyProfileAsync(DisplayProfileCardViewModel card)
     {
-        await RunBusyAsync($"Could not apply '{card.Name}'", async () =>
+        return RunBusyAsync($"Could not apply '{card.Name}'", async () =>
         {
             var result = service.ApplyProfile(card.Profile);
             if (!result.Success)
@@ -100,9 +100,9 @@ public sealed partial class DisplayManagerViewModel
         card.IsDeleteConfirmationVisible = true;
     }
 
-    public async Task ConfirmDeleteAsync(DisplayProfileCardViewModel card)
+    public Task ConfirmDeleteAsync(DisplayProfileCardViewModel card)
     {
-        await RunBusyAsync($"Could not delete '{card.Name}'", async () =>
+        return RunBusyAsync($"Could not delete '{card.Name}'", async () =>
         {
             await service.DeleteProfileAsync(card.Profile.Id);
             await refreshRuntimeHotkeys();
@@ -117,9 +117,9 @@ public sealed partial class DisplayManagerViewModel
         card.IsOverwriteConfirmationVisible = true;
     }
 
-    public async Task ConfirmOverwriteAsync(DisplayProfileCardViewModel card)
+    public Task ConfirmOverwriteAsync(DisplayProfileCardViewModel card)
     {
-        await RunBusyAsync($"Could not overwrite '{card.Name}'", async () =>
+        return RunBusyAsync($"Could not overwrite '{card.Name}'", async () =>
         {
             var profile = service.CaptureCurrentConfiguration(
                 card.Name,
@@ -170,9 +170,9 @@ public sealed partial class DisplayManagerViewModel
         });
     }
 
-    public async Task ClearHotkeyAsync(DisplayProfileCardViewModel card)
+    public Task ClearHotkeyAsync(DisplayProfileCardViewModel card)
     {
-        await RunBusyAsync($"Could not clear hotkey for '{card.Name}'", async () =>
+        return RunBusyAsync($"Could not clear hotkey for '{card.Name}'", async () =>
         {
             card.Profile.Hotkey = null;
             await service.SaveProfileAsync(card.Profile);
