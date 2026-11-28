@@ -12,8 +12,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Set the repository variable WINDOWS_CI to "off" to skip all Windows jobs.
+  # Leaving the variable unset keeps the jobs enabled.
   test:
     name: Build + Test (Windows)
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -139,6 +142,7 @@ jobs:
 
   package-windows:
     name: Avalonia Release package (Windows x64)
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -220,6 +224,7 @@ jobs:
 
   lint:
     name: Lint C# (format + analyzers)
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -286,6 +291,7 @@ jobs:
 
   lint-cpp:
     name: Lint C++ (cppcheck)
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 15
     env:
@@ -385,6 +391,7 @@ jobs:
   # scope live in .aislop/config.yml.
   aislop:
     name: Lint AI-slop (aislop)
+    if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
     timeout-minutes: 45     # full-solution build (native C++ + MAUI) + jb inspectcode is slow
     steps:
