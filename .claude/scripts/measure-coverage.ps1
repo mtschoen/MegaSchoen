@@ -1,7 +1,7 @@
-# Local coverage measurement for the pr-crew/coverage gate scope.
-# Runs Claude.Core.Tests on the Windows TFM with coverlet.msbuild, excluding
-# generated code + live-OS Win32 glue, then prints the scoped line coverage
-# and per-file uncovered lines. Mirrors what CI measures + posts.
+# Local Claude.Core-only coverage measurement (Windows TFM, Debug).
+# Runs Claude.Core.Tests with coverlet.msbuild, then prints scoped line
+# coverage and per-file uncovered lines. Does not run MegaSchoen.Avalonia.Tests
+# or merge reports, so its percentage is not the merged CI pr-crew/coverage gate.
 param([switch]$Quiet)
 
 $ErrorActionPreference = 'Stop'

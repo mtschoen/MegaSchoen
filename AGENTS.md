@@ -281,23 +281,26 @@ int ApplyConfiguration(const char* configJson);
 
 ## Coverage gate (pr-crew)
 
-CI measures line coverage and posts it as the `pr-crew/coverage` Gitea commit
-status that pr-crew's gate reads (threshold 80%; see schoen/pr-crew
-`docs/coverage-gate.md`). Coverage is measured on **Claude.Core** via
-`Claude.Core.Tests` on the **net10.0-windows10.0.26100.0** TFM (the CI Windows
-runner) with `coverlet.msbuild`, so Windows-only code counts. Generated
-marshalling stubs and live-OS Win32 glue are excluded in
-`Claude.Core.Tests.csproj` `<ExcludeByFile>` (justified there + in
-`TEST-REPORT.md`). DisplayManager.Core (native-coupled), the CLI entry points,
-and the MAUI UI are out of the automated measurement.
+CI (`.gitea/workflows/ci.yml`) measures Release line coverage with
+`coverlet.msbuild` on the Windows runner from two test projects, merges both
+Cobertura reports by file and line, and posts the merged `pr-crew/coverage`
+commit status (threshold 80%; see schoen/pr-crew `docs/coverage-gate.md`):
+- `Claude.Core.Tests` (`net10.0-windows10.0.26100.0` TFM): **Claude.Core**,
+  excluding generated stubs and live-OS Win32 glue via `<ExcludeByFile>` in
+  `Claude.Core.Tests/Claude.Core.Tests.csproj` (`net10.0` runs without coverage).
+- `MegaSchoen.Avalonia.Tests` (`net10.0` TFM): the `<Include>`-filtered subset
+  of **MegaSchoen.Avalonia** in `MegaSchoen.Avalonia.Tests/MegaSchoen.Avalonia.Tests.csproj`
+  (not full app coverage).
+DisplayManager.Core, the CLI entry points, and the MAUI UI are excluded.
 
-Re-measure locally (Windows TFM, same scope CI uses):
+Local Claude.Core-only coverage (Windows TFM, Debug; its percentage is not the
+merged CI `pr-crew/coverage` percentage):
 
 ```pwsh
 pwsh .claude/scripts/measure-coverage.ps1
 ```
 
-The current numbers and per-scope detail live in `TEST-REPORT.md` at the repo root.
+`TEST-REPORT.md` at the repo root is a recorded snapshot, not current gate numbers.
 
 ## Quality gate: aislop
 
