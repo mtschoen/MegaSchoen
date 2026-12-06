@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:MegaSchoen.ViewModels"
              xmlns:controls="clr-namespace:MegaSchoen.Controls"
              x:Class="MegaSchoen.SessionsPage"
+             x:DataType="vm:SessionsPageViewModel"
              Title="Claude Sessions">
 
     <Grid>
@@ -104,14 +105,14 @@
                                     <HorizontalStackLayout Grid.Column="4" Spacing="6" VerticalOptions="Center">
                                         <Button Text="Copy path"
                                                 IsVisible="{Binding HasTranscriptPath}"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SessionsPageViewModel}}, Path=CopyTranscriptPathCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SessionsPageViewModel}}, x:DataType=vm:SessionsPageViewModel, Path=CopyTranscriptPathCommand}"
                                                 CommandParameter="{Binding .}"
                                                 HeightRequest="36"
                                                 WidthRequest="90"/>
                                         <Button Text="Focus"
                                                 IsVisible="{Binding FocusButtonVisible}"
                                                 IsEnabled="{Binding CanFocus}"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SessionsPageViewModel}}, Path=FocusCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SessionsPageViewModel}}, x:DataType=vm:SessionsPageViewModel, Path=FocusCommand}"
                                                 CommandParameter="{Binding .}"
                                                 HeightRequest="36"
                                                 WidthRequest="80"/>

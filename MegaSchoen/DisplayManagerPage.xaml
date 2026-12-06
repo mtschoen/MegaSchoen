@@ -6,6 +6,7 @@
              xmlns:core="clr-namespace:DisplayManager.Core;assembly=DisplayManager.Core"
              xmlns:controls="clr-namespace:MegaSchoen.Controls"
              x:Class="MegaSchoen.DisplayManagerPage"
+             x:DataType="viewmodels:DisplayManagerPageViewModel"
              Title="Display Manager">
 
     <ContentPage.BindingContext>
@@ -151,7 +152,7 @@
                                         </VerticalStackLayout>
 
                                         <Button Grid.Column="1"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=SetHotkeyCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=SetHotkeyCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="110"
                                                 HeightRequest="50"
@@ -161,14 +162,14 @@
                                                 <MultiBinding Converter="{StaticResource HotkeyButtonTextConverter}">
                                                     <Binding Path="Hotkey" />
                                                     <Binding Path="Id" />
-                                                    <Binding Path="CapturingProfileId" Source="{RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}" />
+                                                    <Binding Path="CapturingProfileId" Source="{RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}" x:DataType="viewmodels:DisplayManagerPageViewModel" />
                                                 </MultiBinding>
                                             </Button.Text>
                                         </Button>
 
                                         <Button Text="✓ Apply"
                                                 Grid.Column="2"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=ApplyProfileCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=ApplyProfileCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="80"
                                                 HeightRequest="50"
@@ -178,7 +179,7 @@
 
                                         <Button Text="↻"
                                                 Grid.Column="3"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=OverwriteProfileCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=OverwriteProfileCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="50"
                                                 HeightRequest="50"
@@ -188,7 +189,7 @@
 
                                         <Button Text="✕"
                                                 Grid.Column="4"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=ClearHotkeyCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=ClearHotkeyCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="40"
                                                 HeightRequest="50"
@@ -198,7 +199,7 @@
 
                                         <Button Text="✎ Edit"
                                                 Grid.Column="5"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=EditLayoutCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=EditLayoutCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="80"
                                                 HeightRequest="50"
@@ -207,7 +208,7 @@
 
                                         <Button Text="🗑️"
                                                 Grid.Column="6"
-                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, Path=DeleteProfileCommand}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type viewmodels:DisplayManagerPageViewModel}}, x:DataType=viewmodels:DisplayManagerPageViewModel, Path=DeleteProfileCommand}"
                                                 CommandParameter="{Binding .}"
                                                 WidthRequest="50"
                                                 HeightRequest="50"
