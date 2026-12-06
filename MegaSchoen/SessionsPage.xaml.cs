@@ -18,12 +18,8 @@ public partial class SessionsPage
         _viewModel.Start();
     }
 
-    protected override void OnDisappearing()
-    {
-        base.OnDisappearing();
-        _viewModel.Dispose();
-    }
-
+    // The view model is an app-lifetime singleton (it keeps watching and playing
+    // alerts while the app sits in the tray), so leaving the page must not dispose it.
     void OnCyclePermsClicked(object? sender, EventArgs eventArguments) =>
         CycleClaude(filter: Claude.Core.Models.WaitingReason.Permission);
 

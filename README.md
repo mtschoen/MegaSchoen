@@ -115,6 +115,7 @@ A live dashboard for active Claude Code sessions - see at a glance which session
 - **Subagent Rollup** - subagent sessions roll up under their parent
 - **Focus** - brings the terminal window hosting a session to the foreground (Windows: ancestor-window walk, including embedded IDE terminals and remote ssh sessions; Linux/steamdeck: verified with a KWin-based focuser)
 - **Copy Path** - copies a session's transcript path to the clipboard
+- **Attention Sound** - an off-by-default toggle, "Play a sound when a session needs me" (on the MAUI Sessions page and in the Avalonia window footer; the choice is saved in `%LOCALAPPDATA%\MegaSchoen\attention-sound.json` and shared by both apps). While the app runs on Windows, any session the page shows (local, remote-host or Codex) beeps high once when it enters PendingPermission, and beeps lower once after it has been AwaitingInput for 3 continuous minutes. Windows Avalonia currently alerts for the remote sessions it displays; native local session discovery is not wired there. Sessions already blocked when the app starts or the toggle is switched on stay silent. No sound on Linux
 
 **Three frontends, one backend:**
 

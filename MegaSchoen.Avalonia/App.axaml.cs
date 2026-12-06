@@ -35,7 +35,11 @@ public class App : Application
             _mainWindow = new MainWindow();
             _ = StartWindowsIntegrationAsync();
             var startHidden = desktop.Args?.Contains("--hidden", StringComparer.OrdinalIgnoreCase) == true;
-            if (!startHidden)
+            if (startHidden)
+            {
+                _mainWindow.StartMonitoringIfEnabled();
+            }
+            else
             {
                 _mainWindow.Show();
             }

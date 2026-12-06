@@ -26,6 +26,8 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
 {
     readonly ActiveSessionEnumerator _enumerator;
     readonly ISshSessionWindowResolver _sshWindowResolver;
+    readonly AttentionSoundSettings _attentionSoundSettings;
+    readonly SessionAttentionMonitor _attentionMonitor;
 
     readonly Channel<byte> _refreshSignal =
         Channel.CreateBounded<byte>(
@@ -39,7 +41,8 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
     Task? _consumerTask;
 
     readonly Dictionary<string, IReadOnlyList<SessionSnapshot>> _remoteByHost = new();
-    IReadOnlyList<SessionSnapshot> _localSnapshots = Array.Empty<SessionSnapshot>();
+    readonly HashSet<string> _hostsWithCurrentSnapshots = new();
+    IReadOnlyList<SessionSnapshot>? _localSnapshots;
 
     public ObservableCollection<SessionCardViewModel> Sessions { get; } = new();
     public ObservableCollection<HostStatusViewModel> HostStatuses { get; } = new();
@@ -59,12 +62,36 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    // Always-present toggle; persisted through the shared settings file.
+    public bool PlaySoundWhenSessionNeedsMe
+    {
+        get => _attentionMonitor.IsEnabled;
+        set
+        {
+            if (_attentionMonitor.IsEnabled == value) return;
+            _attentionMonitor.IsEnabled = value;
+            if (value && (_localSnapshots is not null || _hostsWithCurrentSnapshots.Count > 0))
+            {
+                RebuildMergedView();
+            }
+            _attentionSoundSettings.Save(value);
+            OnPropertyChanged();
+        }
+    }
+
     public SessionsViewModel(
         ActiveSessionEnumerator enumerator,
         IClaudeWindowFocuser focuser,
         ISshSessionWindowResolver sshWindowResolver,
-        Func<string, Task> setClipboardText)
+        Func<string, Task> setClipboardText,
+        AttentionSoundSettings attentionSoundSettings,
+        IAttentionSoundPlayer attentionSoundPlayer)
     {
+        _attentionSoundSettings = attentionSoundSettings;
+        _attentionMonitor = new SessionAttentionMonitor(TimeProvider.System, attentionSoundPlayer)
+        {
+            IsEnabled = attentionSoundSettings.Load()
+        };
         _enumerator = enumerator;
         _sshWindowResolver = sshWindowResolver;
 
@@ -83,12 +110,28 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         RefreshCommand = new RelayCommand(_ => RefreshNow());
     }
 
-    public void Start()
+    // For the optional hidden-start path: a watcher that cannot be set up is
+    // logged and the app carries on without live monitoring.
+    public bool TryStart(string sessionsDirectory)
+    {
+        try
+        {
+            Start(sessionsDirectory);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Logger.Log($"SessionsViewModel: starting session monitoring failed: {exception}");
+            return false;
+        }
+    }
+
+    public void Start(string sessionsDirectory)
     {
         if (_consumerTask is not null) return;
 
-        Paths.EnsureNeedySessionsDirectoryExists();
-        _stateWatcher = new FileSystemWatcher(Paths.NeedySessionsDirectory, "*.json")
+        Directory.CreateDirectory(sessionsDirectory);
+        _stateWatcher = new FileSystemWatcher(sessionsDirectory, "*.json")
         {
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.FileName | NotifyFilters.Size,
             EnableRaisingEvents = true
@@ -127,7 +170,7 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
             client.SnapshotReceived += snapshots =>
                 Dispatcher.UIThread.Post(() => MergeRemote(capturedHost.Name, snapshots));
             client.ConnectionStateChanged += state =>
-                Dispatcher.UIThread.Post(() => status.State = state);
+                Dispatcher.UIThread.Post(() => UpdateRemoteConnection(capturedHost.Name, status, state));
             _ = client.RunAsync(_cts.Token);
         }
     }
@@ -163,10 +206,24 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    void MergeRemote(string host, IReadOnlyList<SessionSnapshot> snapshots)
+    internal void MergeRemote(string host, IReadOnlyList<SessionSnapshot> snapshots)
     {
         _remoteByHost[host] = snapshots.Select(EnrichRemoteWindow).ToList();
+        _hostsWithCurrentSnapshots.Add(host);
         RebuildMergedView();
+    }
+
+    internal void UpdateRemoteConnection(
+        string host,
+        HostStatusViewModel status,
+        RemoteConnectionState state)
+    {
+        status.State = state;
+        if (state == RemoteConnectionState.Disconnected)
+        {
+            _hostsWithCurrentSnapshots.Remove(host);
+            _attentionMonitor.DisconnectHost(host);
+        }
     }
 
     // For a remote session that reported an ssh client port, find the local
@@ -182,11 +239,13 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
 
     void RebuildMergedView()
     {
-        var merged = _localSnapshots
+        var merged = (_localSnapshots ?? [])
             .Concat(_remoteByHost.Values.SelectMany(list => list))
             .OrderBy(s => (int)s.RollupState)
             .ThenByDescending(s => s.LastActivityUtc)
             .ToList();
+
+        _attentionMonitor.Update(merged, _hostsWithCurrentSnapshots, hasLocalSnapshot: _localSnapshots is not null);
 
         static string Key(SessionSnapshot s) => $"{s.Host ?? "local"} {s.SessionId}";
 
@@ -244,6 +303,7 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _cts.Cancel();
+        _attentionMonitor.Dispose();
         _stateWatcher?.Dispose();
         _transcriptsWatcher?.Dispose();
         _consumerTask?.Wait(TimeSpan.FromSeconds(2));

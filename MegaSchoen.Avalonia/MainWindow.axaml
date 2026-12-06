@@ -13,9 +13,15 @@
 
     <DockPanel>
         <Border DockPanel.Dock="Bottom" Padding="20,8" BorderBrush="#40808080" BorderThickness="0,1,0,0">
-            <CheckBox x:Name="AutostartToggle"
-                      Content="Start on login (hidden in tray)"
-                      FontSize="12"/>
+            <StackPanel Orientation="Horizontal" Spacing="24">
+                <CheckBox x:Name="AutostartToggle"
+                          Content="Start on login (hidden in tray)"
+                          FontSize="12"/>
+                <CheckBox x:Name="AttentionSoundToggle"
+                          Content="Play a sound when a session needs me"
+                          IsChecked="{Binding PlaySoundWhenSessionNeedsMe}"
+                          FontSize="12"/>
+            </StackPanel>
         </Border>
         <TabControl>
             <TabItem Header="Claude Sessions">

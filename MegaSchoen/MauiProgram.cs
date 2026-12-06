@@ -41,7 +41,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<ISessionSource, CodexSessionSource>();
         builder.Services.AddSingleton<ActiveSessionEnumerator>(services =>
             new ActiveSessionEnumerator(services.GetServices<ISessionSource>()));
-        builder.Services.AddTransient<ViewModels.SessionsPageViewModel>();
+        builder.Services.AddSingleton(AttentionSoundSettings.CreateDefault());
+        builder.Services.AddSingleton<IAttentionSoundPlayer, ConsoleBeepAttentionSoundPlayer>();
+        builder.Services.AddSingleton<ViewModels.SessionsPageViewModel>();
         builder.Services.AddTransient<SessionsPage>();
         builder.Services.AddTransient<DisplayManagerPage>();
 #endif

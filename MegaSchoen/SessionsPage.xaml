@@ -24,6 +24,15 @@
                         VerticalOptions="Center"/>
             </Grid>
 
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <Switch Grid.Column="0"
+                        IsToggled="{Binding PlaySoundWhenSessionNeedsMe}"
+                        VerticalOptions="Center"/>
+                <Label Grid.Column="1"
+                       Text="Play a sound when a session needs me"
+                       VerticalOptions="Center"/>
+            </Grid>
+
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding HostStatuses}" Spacing="2">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="vm:HostStatusViewModel">

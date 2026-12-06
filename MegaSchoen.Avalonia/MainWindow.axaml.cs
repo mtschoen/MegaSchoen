@@ -10,13 +10,13 @@ namespace MegaSchoen.Avalonia;
 
 public partial class MainWindow : Window
 {
+    readonly SessionsViewModel _viewModel;
+
     public MainWindow()
     {
         InitializeComponent();
         DisplayManagerTab.IsVisible = OperatingSystem.IsWindows();
 
-        // Held via the event closures rather than a field: the window is not
-        // IDisposable, so the viewmodel's lifetime is tied to Opened/Closed.
         var viewModel = new SessionsViewModel(
             SessionServices.BuildEnumerator(),
             OperatingSystem.IsLinux()
@@ -25,7 +25,10 @@ public partial class MainWindow : Window
             OperatingSystem.IsLinux()
                 ? new Claude.Core.Linux.LinuxSshSessionWindowResolver()
                 : new NullSshSessionWindowResolver(),
-            text => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask);
+            text => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask,
+            AttentionSoundSettings.CreateDefault(),
+            new ConsoleBeepAttentionSoundPlayer());
+        _viewModel = viewModel;
         DataContext = viewModel;
 
         AutostartToggle.IsChecked = AutostartService.IsEnabled;
@@ -42,7 +45,7 @@ public partial class MainWindow : Window
             }
         };
 
-        Opened += (_, _) => viewModel.Start();
+        Opened += (_, _) => viewModel.Start(Paths.NeedySessionsDirectory);
         Closed += (_, _) => viewModel.Dispose();
 
         // Hide to tray on close; the watchers keep running so the monitor
@@ -56,5 +59,13 @@ public partial class MainWindow : Window
                 Hide();
             }
         };
+    }
+
+    internal void StartMonitoringIfEnabled()
+    {
+        if (_viewModel.PlaySoundWhenSessionNeedsMe)
+        {
+            _viewModel.TryStart(Paths.NeedySessionsDirectory);
+        }
     }
 }

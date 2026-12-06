@@ -61,6 +61,8 @@ public partial class App
         var claudeWindowService = services.GetRequiredService<ClaudeWindowService>();
         var profileService = services.GetRequiredService<DisplayProfileService>();
 
+        StartSessionsMonitoringWhenSoundIsOn(services);
+
         // Load profiles synchronously (Task.Run avoids UI thread deadlock)
         var profiles = Task.Run(() => profileService.GetAllProfilesAsync()).Result;
         tray.Initialize(profiles);
@@ -69,6 +71,26 @@ public partial class App
         WireTrayEvents(tray, hotkeys, messageWindow, claudeWindowService, profileService, profiles);
         WireHotkeyEvents(hotkeys, tray, claudeWindowService, profileService, profiles);
         WireWindowLifecycle(messageWindow, tray);
+    }
+
+    // The sessions view model is an app-lifetime singleton. With the attention
+    // sound saved as on it starts here, so alerts work from the tray even if the
+    // Sessions page is never opened this run; otherwise it starts lazily on first
+    // visit (SessionsPage.OnAppearing). Start() is idempotent. There is no clean
+    // shutdown hook (the app exits via Environment.Exit), so it is never disposed.
+    static void StartSessionsMonitoringWhenSoundIsOn(IServiceProvider services)
+    {
+        try
+        {
+            if (services.GetRequiredService<Claude.Core.AttentionSoundSettings>().Load())
+            {
+                services.GetRequiredService<ViewModels.SessionsPageViewModel>().Start();
+            }
+        }
+        catch (Exception exception)
+        {
+            Claude.Core.Logger.Log($"App: starting sessions monitoring at launch failed: {exception}");
+        }
     }
 
     static void WireTrayEvents(

@@ -239,7 +239,7 @@ app is ever to be retired.
 - `AgentSessionsCLI/Commands/ListCommand.cs` - Three-mode list (human/JSON/NDJSON)
 - `AgentSessionsCLI/Commands/FocusCommand.cs` - Unique-prefix focus
 - `MegaSchoen/AppShell.xaml` - Two-entry flyout (Display Manager + Claude Sessions)
-- `MegaSchoen/SessionsPage.xaml(.cs)` - Sessions UI; `OnAppearing` calls `_viewModel.Start()`, `OnDisappearing` calls `Dispose`
+- `MegaSchoen/SessionsPage.xaml(.cs)` - Sessions UI; `OnAppearing` calls `_viewModel.Start()`; the app-lifetime singleton is not disposed on navigation, so watchers and tray alerts remain live
 - `MegaSchoen/ViewModels/SessionsPageViewModel.cs` - FileSystemWatcher → bounded `Channel<byte>` → `SessionRefreshLoop` (250ms debounce → re-enumerate, per-tick guarded); idempotent `Start()`. `RefreshNow()` (initial load + Refresh button) is independently try/guarded
 - `MegaSchoen/ViewModels/DisplayManagerPageViewModel.cs` - Display Manager UI logic
 
