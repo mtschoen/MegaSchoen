@@ -228,7 +228,36 @@ jobs:
       - name: Restore
         if: steps.changed-files.outputs.pin_only != 'true'
         shell: pwsh
-        run: dotnet restore MegaSchoen.sln
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runId = [guid]::NewGuid().ToString('N')
+          $lintSolution = Join-Path (Get-Location) "MegaSchoen.lint-$runId.sln"
+          $lintTargets = Join-Path $env:RUNNER_TEMP "lint-restore-$runId.targets"
+          try {
+            Copy-Item -LiteralPath "MegaSchoen.sln" -Destination $lintSolution -Force
+            dotnet sln $lintSolution remove DisplayManagerNative/DisplayManagerNative.vcxproj
+            if ($LASTEXITCODE -ne 0) {
+              throw "Removing DisplayManagerNative from temporary lint solution failed ($LASTEXITCODE)"
+            }
+            @'
+          <Project>
+            <ItemGroup>
+              <ProjectReference Remove="@(ProjectReference->WithMetadataValue('Extension', '.vcxproj'))" />
+            </ItemGroup>
+          </Project>
+          '@ | Set-Content -LiteralPath $lintTargets -Encoding utf8
+            dotnet restore $lintSolution "-p:CustomAfterMicrosoftCommonTargets=$lintTargets" -warnaserror:NU1503
+            if ($LASTEXITCODE -ne 0) {
+              throw "Managed solution restore failed ($LASTEXITCODE)"
+            }
+          } finally {
+            if (Test-Path -LiteralPath $lintSolution) {
+              Remove-Item -LiteralPath $lintSolution -Force
+            }
+            if (Test-Path -LiteralPath $lintTargets) {
+              Remove-Item -LiteralPath $lintTargets -Force
+            }
+          }
       # Formatting gate: whitespace / end-of-line per .editorconfig, across all .cs in
       # the solution. (Style/analyzer categories are NOT run here: dotnet format's
       # workspace mis-reports CA1416 platform-compat on the Windows-only MAUI code,
