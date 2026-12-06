@@ -32,9 +32,6 @@ jobs:
       - name: Determine changed files (pin-only PR early exit)
         id: changed-files
         shell: pwsh
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          EVENT_AFTER: ${{ github.event.after }}
         run: |
           $pinOnly = $false
           try {
@@ -43,16 +40,6 @@ jobs:
               if ($LASTEXITCODE -eq 0) {
                 $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
                 Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
-              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
-                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
                 $changed | ForEach-Object { Write-Host $_ }
                 if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
                   $pinOnly = $true
@@ -150,9 +137,6 @@ jobs:
       - name: Determine changed files (pin-only PR early exit)
         id: changed-files
         shell: pwsh
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          EVENT_AFTER: ${{ github.event.after }}
         run: |
           $pinOnly = $false
           try {
@@ -161,16 +145,6 @@ jobs:
               if ($LASTEXITCODE -eq 0) {
                 $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
                 Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
-              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
-                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
                 $changed | ForEach-Object { Write-Host $_ }
                 if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
                   $pinOnly = $true
@@ -232,9 +206,6 @@ jobs:
       - name: Determine changed files (pin-only PR early exit)
         id: changed-files
         shell: pwsh
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          EVENT_AFTER: ${{ github.event.after }}
         run: |
           $pinOnly = $false
           try {
@@ -243,16 +214,6 @@ jobs:
               if ($LASTEXITCODE -eq 0) {
                 $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
                 Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
-              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
-                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
                 $changed | ForEach-Object { Write-Host $_ }
                 if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
                   $pinOnly = $true
@@ -304,9 +265,6 @@ jobs:
       - name: Determine changed files (pin-only PR early exit)
         id: changed-files
         shell: pwsh
-        env:
-          EVENT_BEFORE: ${{ github.event.before }}
-          EVENT_AFTER: ${{ github.event.after }}
         run: |
           $pinOnly = $false
           try {
@@ -315,16 +273,6 @@ jobs:
               if ($LASTEXITCODE -eq 0) {
                 $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
                 Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            } elseif ($env:GITHUB_EVENT_NAME -eq "push" -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -ne "0000000000000000000000000000000000000000") {
-              git fetch --depth=1 origin $env:EVENT_BEFORE 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only $env:EVENT_BEFORE $env:EVENT_AFTER 2>$null)
-                Write-Host "Changed files ($($env:EVENT_BEFORE)..$($env:EVENT_AFTER)):"
                 $changed | ForEach-Object { Write-Host $_ }
                 if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
                   $pinOnly = $true
