@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "tasks": {
+    "project-maintenance": {
+      "kind": "time-based",
+      "last_run_commit": "5626f3f099538afa8f6883dceb60c09f44aab2dc",
+      "last_run": "2026-12-06T20:20:00Z",
+      "interval_days": 30,
+      "status": "clean",
+      "runs": [
+        {
+          "timestamp": "2026-12-06T20:20:00Z",
+          "head": "5626f3f099538afa8f6883dceb60c09f44aab2dc",
+          "automated": [
+            {
+              "kind": "clean_init_maintenance_json_ignored",
+              "action": "Track .maintenance.json via !.maintenance.json negation in .gitignore",
+              "detail": ".gitignore, .maintenance.json"
+            },
+            {
+              "kind": "clean_init_gitattributes_missing",
+              "action": "Add root .gitattributes enforcing LF for *.sh and CRLF for *.bat",
+              "detail": ".gitattributes (fixes CRLF checkout on scripts/setup-sessions-host.sh and covers init.sh/init.bat)"
+            },
+            {
+              "kind": "clean_init_scripts_missing",
+              "action": "Add idempotent post-clean init scripts and document git clean invariant in AGENTS.md",
+              "detail": "init.ps1, init.bat, init.sh, AGENTS.md"
+            },
+            {
+              "kind": "docs_content_drift",
+              "action": "Fix verified doc contradictions in README.md and AGENTS.md",
+              "detail": "README.md (CodexSessionSource configured alongside ClaudeSessionSource), AGENTS.md (Linux IClaudeProcessLocator/IClaudeWindowFocuser shipped; C++ requires VS 18 v145)"
+            }
+          ],
+          "user_authorized": [],
+          "rejected": []
+        }
+      ]
+    }
+  }
+}

@@ -145,7 +145,7 @@ See "Exotic-context session Focus" under Architecture Overview for the design.
 **Key Implementation Details:**
 - `ClaudeCycler.Core` was renamed to `Claude.Core` in this same work (it now owns more than the cycler)
 - Cycler debug section moved from DisplayManagerPage to SessionsPage — conceptually belongs with sessions
-- Win32 platform code wrapped behind `IClaudeProcessLocator` / `IClaudeWindowFocuser` interfaces; non-Windows impls are TODO
+- Win32 and Linux platform code wrapped behind `IClaudeProcessLocator` / `IClaudeWindowFocuser` interfaces; macOS impls are TODO
 
 ### ✅ Display Toggle Working
 
@@ -194,7 +194,7 @@ steamdeck), including local Focus via KWin DBus scripting on KDE and remote
 ssh Focus via `LinuxSshSessionWindowResolver`. Remaining: non-KDE compositors,
 macOS, and eventual Avalonia parity for the Display Manager page if the MAUI
 app is ever to be retired.
-- macOS / Linux impls of `IClaudeProcessLocator` / `IClaudeWindowFocuser` (interfaces in place; impls deferred)
+- macOS impls of `IClaudeProcessLocator` / `IClaudeWindowFocuser` (interfaces in place; Linux impls shipped in `Claude.Core/Linux/`, macOS deferred)
 
 ## Architecture Overview
 
@@ -276,7 +276,7 @@ int ApplyConfiguration(const char* configJson);
 - Native C++ project has both Win32 and x64 configurations; solution mappings always select x64
 - Post-build events copy DLL to dependent project output directories
 - All .NET projects target .NET 10
-- C++ project requires Visual Studio 2022+ with Windows 10 SDK
+- C++ project requires Visual Studio 18 (v145 platform toolset) with Windows 10 SDK
 - Solution-level platform selection (`Any CPU` / `x64` / `x86`) is honored by the `.sln`: MegaSchoen always → x64, libraries always → AnyCPU, native always → x64
 
 ## Coverage gate (pr-crew)
@@ -339,3 +339,39 @@ approval notifications: Codex 0.160.0 PermissionRequest cannot distinguish
 Guardian routing from a human prompt. CLI, MAUI, Avalonia, and tray cycling share
 the Codex provider and existing focus services. Rebuild/deploy both the consumer
 and its bridge together; `capabilities` is a read-only bridge readiness command.
+
+## Cleaning the working tree
+
+Use `git clean -ffxd` to check that a local checkout matches a fresh clone.
+It deletes untracked files, including ignored files. Save any local
+customizations you want to keep outside the checkout before cleaning, or
+recreate them afterward. Do not use a custom exclude list: it leaves the
+working tree unlike a fresh clone.
+
+| Removed by `git clean -ffxd` | Restored by |
+| --- | --- |
+| `bin/`, `obj/`, `Debug/`, `Release/` | `init.ps1` / `init.sh` (NuGet restore) and `MSBuild.exe MegaSchoen.sln` / `dotnet build` |
+| `.vs/`, `*.user` | Visual Studio on project open |
+| `.claude/AISLOP.md`, `.claude/CLAUDE.md` | `aislop hook install claude --project` (run by `init.ps1` / `init.sh`) |
+| `.claude/settings.local.json` | Not restored by init; restore from your backup or recreate local settings and approvals |
+| `.aislop/*` (except tracked `config.yml` and `fork-commit`) | Next `aislop scan` |
+| `TestResults/`, `coverage.cobertura*.xml` | `dotnet test` / `pwsh .claude/scripts/measure-coverage.ps1` |
+| `scratch/` | `screenshot-editor.ps1` |
+
+### Getting back to work after a clean
+
+- **PowerShell (Windows):** `.\init.ps1` (add `-Build` to also run a Debug solution build)
+- **Command Prompt (`cmd.exe`):** `.\init.bat` (keep the `.\` prefix - machines with `NoDefaultCurrentDirectoryInExePath=1` do not search the current directory for a bare `init.bat`)
+- **Bash (Linux / macOS):** `./init.sh` (add `--build` to also build `MegaSchoen.Avalonia`, `AgentSessionsCLI`, and `ClaudeHookBridge`)
+
+Init does not run host-wide provisioning. If you need to reapply managed
+auto-memory, run `schoen-lab-onboard apply auto-memory` (or
+`schoen-lab apply auto-memory`) separately. This is a host-wide operation:
+it updates user settings and applies only managed auto-memory settings to
+registered checkouts. It does not recover local approvals or other
+customizations, and it does not write settings to unregistered clones.
+
+**Prerequisites checked (reported only, never installed):** Windows checks for
+`dotnet` (.NET 10 SDK), Visual Studio 18 64-bit `MSBuild.exe` (via `vswhere`),
+and `aislop`; Linux/macOS checks for `dotnet` (including `~/.dotnet/dotnet`) and
+`aislop`.
