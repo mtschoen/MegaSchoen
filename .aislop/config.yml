@@ -1,11 +1,11 @@
 # aislop — AI-slop quality gate (https://github.com/scanaislop/aislop)
 #
 # STATUS: ENABLED (2026-06-01). aislop's C# engine ships in the mtschoen/aislop fork
-# and this repo scans clean at 100/100, so the CI gate (the `aislop` job in
+# and this repo scans clean at 100/100, so the CI gate (in the `test` job in
 # .gitea/workflows/ci.yml) is now live. It complements - does not replace - the Roslyn
 # + Roslynator + `dotnet format` gate (see Directory.Build.props / .editorconfig). aislop
 # covers C# and, as of the 0.13.x fork build, the C++ in DisplayManagerNative/ too
-# (still backstopped by clang-tidy/cppcheck in the lint-cpp CI job); only the vendored
+# (still backstopped by cppcheck in the `test` job of .gitea/workflows/ci.yml); only the vendored
 # nlohmann json.hpp header is excluded below.
 #
 # How CI runs it: clone canonical Gitea repo (https://gitea.fleet.sticktoitive.net/schoen/aislop.git)
@@ -29,7 +29,7 @@ ci:
 # native ReSharper C++ findings (jb/Cpp*) bypass the path filter entirely. The correct
 # lever is jb's own `--project=` inclusion filter, exposed here as lint.csharp.jbProjects.
 # This wildcard set names every MANAGED project and omits DisplayManagerNative, so jb
-# never analyzes the C++ (cppcheck owns it, see .gitea/workflows/ci.yml lint-cpp job).
+# never analyzes the C++ (cppcheck owns it, see the `test` job in .gitea/workflows/ci.yml).
 lint:
   csharp:
     # Required 0.14.1 opt-in to keep jb inspectcode / roslynator / dotnet format running.

@@ -323,7 +323,7 @@ support:
 To refresh the pinned binary to the current fork pin:
 `pnpm add -g --allow-build=aislop "git+https://gitea.fleet.sticktoitive.net/schoen/aislop.git#$(cat .aislop/fork-commit)"`
 
-CI runs the same fork at the commit pinned in `.aislop/fork-commit` (cloned + built in the aislop job; the
+CI runs the same fork at the commit pinned in `.aislop/fork-commit` (cloned + built in the `Build + Test (Windows)` job; the
 Gitea-registry @schoen/aislop package route is retired). The pin is bumped by the aislop fork's sync-consumers
 workflow via PR; a manual bump is the same edit in `.aislop/fork-commit`.
 

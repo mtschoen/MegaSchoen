@@ -18,14 +18,15 @@ jobs:
     name: Build + Test (Windows)
     if: vars.WINDOWS_CI != 'off'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        uses: actions/checkout@v4
       # Pin-only PRs (a bump of .aislop/fork-commit, opened by the aislop fork's
       # sync-consumers workflow) don't touch anything this job builds or tests.
-      # Detect that case and skip the rest of the job's steps (still SUCCESS,
-      # not skipped-as-failure, so branch protection's required check is
-      # satisfied) instead of paying for a full build+test cycle. Never use
+      # Detect that case and skip tests, coverage, and C#/C++ lint instead of
+      # paying for a full build+test cycle. The aislop scanner still runs and
+      # gates this job, so it can fail the required check. Never use
       # workflow-level paths/paths-ignore for this: on Gitea that leaves the
       # required check permanently pending for any PR that doesn't touch the
       # matched paths (gitea issue 36895).
@@ -126,107 +127,9 @@ jobs:
             "$env:GITHUB_SERVER_URL/api/v1/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA"
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-  package-windows:
-    name: Avalonia Release package (Windows x64)
-    if: vars.WINDOWS_CI != 'off'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Determine changed files (pin-only PR early exit)
-        id: changed-files
-        shell: pwsh
-        run: |
-          $pinOnly = $false
-          try {
-            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
-              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
-                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            }
-          } catch {
-            Write-Host "Changed-file detection failed, running the job in full: $_"
-            $pinOnly = $false
-          }
-          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-      - name: Build Release solution with VS 2026 MSBuild
-        if: steps.changed-files.outputs.pin_only != 'true'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\amd64\MSBuild.exe" | Select-Object -First 1
-          if (-not $msbuild) { throw "64-bit MSBuild.exe not found via vswhere." }
-          Write-Host "Using MSBuild: $msbuild"
-          & $msbuild MegaSchoen.sln -p:Configuration=Release -restore -nologo -v:minimal -m
-          if ($LASTEXITCODE -ne 0) { throw "Release solution build failed ($LASTEXITCODE)" }
-      - name: Verify Avalonia x64 output and native P/Invoke
-        if: steps.changed-files.outputs.pin_only != 'true'
-        shell: pwsh
-        run: |
-          $expectedSuffix = [IO.Path]::Combine("x64", "Release", "net10.0", "win-x64", "MegaSchoen.Avalonia.exe")
-          $executable = Get-ChildItem MegaSchoen.Avalonia\bin -Recurse -Filter MegaSchoen.Avalonia.exe |
-            Where-Object { $_.FullName.EndsWith($expectedSuffix, [StringComparison]::OrdinalIgnoreCase) } |
-            Select-Object -First 1
-          if (-not $executable) { throw "Expected Windows x64 Avalonia executable ending in '$expectedSuffix' was not produced." }
-          $nativeDll = Join-Path $executable.DirectoryName "DisplayManagerNative.dll"
-          if (-not (Test-Path -LiteralPath $nativeDll -PathType Leaf)) {
-            throw "DisplayManagerNative.dll was not copied beside $($executable.FullName)."
-          }
-          $process = Start-Process -FilePath $executable.FullName -ArgumentList "--verify-native" -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "Avalonia native P/Invoke verification failed ($($process.ExitCode))." }
-          Write-Host "Verified x64 Release executable and DisplayManagerNative P/Invoke: $($executable.FullName)"
-      - name: Test display manager core and CLI cooldown
-        if: steps.changed-files.outputs.pin_only != 'true'
-        shell: pwsh
-        run: |
-          $env:MEGASCHOEN_NATIVE_TEST_DLL = (Resolve-Path DisplayManagerNative\bin\x64\Release\DisplayManagerNative.dll).Path
-          dotnet test DisplayManager.Core.Tests/DisplayManager.Core.Tests.csproj -c Release --no-build -v normal
-          if ($LASTEXITCODE -ne 0) { throw "Display manager core tests failed." }
-      - name: Test layout editor mode failures without hardware calls
-        if: steps.changed-files.outputs.pin_only != 'true'
-        shell: pwsh
-        run: |
-          dotnet test MegaSchoen.UITests/MegaSchoen.UITests.csproj -c Release --no-build --filter FullyQualifiedName~LayoutEditorModesTests -v normal
-          if ($LASTEXITCODE -ne 0) { throw "Layout editor mode failure tests failed." }
-
-  lint:
-    name: Lint C# (format + analyzers)
-    if: vars.WINDOWS_CI != 'off'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Determine changed files (pin-only PR early exit)
-        id: changed-files
-        shell: pwsh
-        run: |
-          $pinOnly = $false
-          try {
-            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
-              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
-                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            }
-          } catch {
-            Write-Host "Changed-file detection failed, running the job in full: $_"
-            $pinOnly = $false
-          }
-          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-      - name: Restore
-        if: steps.changed-files.outputs.pin_only != 'true'
+      - name: Restore (C# lint)
+        id: lint-csharp-restore
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.changed-files.outputs.pin_only != 'true' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -263,7 +166,8 @@ jobs:
       # workspace mis-reports CA1416 platform-compat on the Windows-only MAUI code,
       # which the authoritative MSBuild build does not - see the analyzer gate below.)
       - name: Format check (whitespace)
-        if: steps.changed-files.outputs.pin_only != 'true'
+        id: lint-csharp-format
+        if: ${{ !cancelled() && steps.lint-csharp-restore.outcome == 'success' }}
         shell: pwsh
         run: dotnet format whitespace MegaSchoen.sln --verify-no-changes --no-restore
       # Analyzer gate: zero warnings (Roslyn + Roslynator) as errors. Covers the managed
@@ -272,50 +176,22 @@ jobs:
       # MAUI), so they require MSBuild + the C++/MAUI toolchain and are gated locally via
       # `MSBuild MegaSchoen.sln -warnaserror` (see CLAUDE.md), not on this dotnet-only runner.
       - name: Analyzer gate (warnings as errors)
-        if: steps.changed-files.outputs.pin_only != 'true'
+        id: lint-csharp-analyzers
+        if: ${{ !cancelled() && steps.lint-csharp-format.outcome == 'success' }}
         shell: pwsh
         run: |
-          dotnet build Claude.Core.Tests/Claude.Core.Tests.csproj -c Release --no-restore -warnaserror
-          dotnet build AgentSessionsCLI/AgentSessionsCLI.csproj -c Release --no-restore -warnaserror
-          dotnet build ClaudeHookBridge/ClaudeHookBridge.csproj -c Release --no-restore -warnaserror
-
-  lint-cpp:
-    name: Lint C++ (cppcheck)
-    if: vars.WINDOWS_CI != 'off'
-    runs-on: windows-latest
-    timeout-minutes: 15
-    env:
-      # Runner-image contract: the host-mode Windows image is provisioned outside
-      # this repository and must expose this validated version on PATH. Bump only
-      # after re-validating the finding set against DisplayManagerNative.
-      CPPCHECK_VERSION: "2.22.0"
-    steps:
-      - uses: actions/checkout@v4
-      - name: Determine changed files (pin-only PR early exit)
-        id: changed-files
-        shell: pwsh
-        run: |
-          $pinOnly = $false
-          try {
-            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
-              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
-              if ($LASTEXITCODE -eq 0) {
-                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
-                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
-                $changed | ForEach-Object { Write-Host $_ }
-                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
-                  $pinOnly = $true
-                }
-              }
-            }
-          } catch {
-            Write-Host "Changed-file detection failed, running the job in full: $_"
-            $pinOnly = $false
-          }
-          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          dotnet build Claude.Core.Tests/Claude.Core.Tests.csproj -c Release --no-restore --no-incremental -warnaserror
+          dotnet build AgentSessionsCLI/AgentSessionsCLI.csproj -c Release --no-restore --no-incremental -warnaserror
+          dotnet build ClaudeHookBridge/ClaudeHookBridge.csproj -c Release --no-restore --no-incremental -warnaserror
       - name: Verify runner-provisioned cppcheck
-        if: steps.changed-files.outputs.pin_only != 'true'
+        id: lint-cpp-verify
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.changed-files.outputs.pin_only != 'true' }}
         shell: pwsh
+        env:
+          # Runner-image contract: the host-mode Windows image is provisioned outside
+          # this repository and must expose this validated version on PATH. Bump only
+          # after re-validating the finding set against DisplayManagerNative.
+          CPPCHECK_VERSION: "2.22.0"
         run: |
           $ErrorActionPreference = 'Stop'
           $cppcheck = Get-Command cppcheck -CommandType Application -ErrorAction SilentlyContinue |
@@ -344,7 +220,8 @@ jobs:
       #   normalCheckLevelMaxBranches - cppcheck self-limits branch analysis depth
       # All real checks (error/warning/style/performance/portability) stay active.
       - name: cppcheck
-        if: steps.changed-files.outputs.pin_only != 'true'
+        id: lint-cpp-run
+        if: ${{ !cancelled() && steps.lint-cpp-verify.outcome == 'success' }}
         shell: pwsh
         run: >
           cppcheck --enable=all --inline-suppr
@@ -353,27 +230,21 @@ jobs:
           --suppress=normalCheckLevelMaxBranches
           --error-exitcode=1
           DisplayManagerNative/DisplayManagerNative.cpp
-
-  # ── AI-slop gate (aislop) ────────────────────────────────────────────────────
-  # aislop's C#/C++ engines ship in the mtschoen/aislop fork (upstream npm has
-  # neither). Pinned to the commit in .aislop/fork-commit: clone + build at that
-  # sha and run the built CLI, mirroring git-wizard's aislop.yml. Gitea is the
-  # canonical source - the pin is bumped by the aislop fork's sync-consumers
-  # workflow via PR; a manual bump = edit .aislop/fork-commit directly.
-  # The Gitea-registry @schoen/aislop tarball route is RETIRED
-  # (owner decision 2026-07-11, see agent-memory aislop-publish-route-retired).
-  # aislop's C# LINT engine shells out to BOTH roslynator AND jb (ReSharper
-  # CLT). Both tools come from the Windows runner at the fleet manifest pins;
-  # the shared tools directory is on PATH. Threshold + excludes + jbProjects
-  # scope live in .aislop/config.yml.
-  aislop:
-    name: Lint AI-slop (aislop)
-    if: vars.WINDOWS_CI != 'off'
-    runs-on: windows-latest
-    timeout-minutes: 45     # full-solution build (native C++ + MAUI) + jb inspectcode is slow
-    steps:
-      - uses: actions/checkout@v4
+      # ── AI-slop gate (aislop) ────────────────────────────────────────────────────
+      # aislop's C#/C++ engines ship in the mtschoen/aislop fork (upstream npm has
+      # neither). Pinned to the commit in .aislop/fork-commit: clone + build at that
+      # sha and run the built CLI, mirroring git-wizard's aislop.yml. Gitea is the
+      # canonical source - the pin is bumped by the aislop fork's sync-consumers
+      # workflow via PR; a manual bump = edit .aislop/fork-commit directly.
+      # The Gitea-registry @schoen/aislop tarball route is RETIRED
+      # (owner decision 2026-07-11, see agent-memory aislop-publish-route-retired).
+      # aislop's C# LINT engine shells out to BOTH roslynator AND jb (ReSharper
+      # CLT). Both tools come from the Windows runner at the fleet manifest pins;
+      # the shared tools directory is on PATH. Threshold + excludes + jbProjects
+      # scope live in .aislop/config.yml.
       - name: Read aislop fork pin
+        id: aislop-pin
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         # Pinned by commit, not a published version - the registry publish
         # route is retired. The pin is bumped by the aislop fork's
         # sync-consumers workflow via PR; a manual bump = edit
@@ -417,6 +288,8 @@ jobs:
       # .aislop/config.yml's jbProjects scope limits ANALYSIS to managed projects;
       # DisplayManagerNative stays on cppcheck.
       - name: Build full solution (VS 2026 MSBuild)
+        id: aislop-build-sln
+        if: ${{ !cancelled() && steps.aislop-pin.outcome == 'success' }}
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -431,6 +304,8 @@ jobs:
       # projects fail to load and are reported as not analyzed. MSBuild reads environment
       # variables as properties, so point VCTargetsPath at the VS C++ targets folder.
       - name: Point roslynator at the VS C++ targets (VCTargetsPath)
+        id: aislop-vctargets
+        if: ${{ !cancelled() && steps.aislop-build-sln.outcome == 'success' }}
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -443,6 +318,8 @@ jobs:
           Write-Host "VCTargetsPath: $vcTargets"
           "VCTargetsPath=$vcTargets" | Add-Content $env:GITHUB_ENV
       - name: Build C#/C++-capable aislop (pinned fork commit)
+        id: aislop-build-fork
+        if: ${{ !cancelled() && steps.aislop-vctargets.outcome == 'success' }}
         shell: pwsh
         # Cloned outside the workspace so aislop does not scan the fork's own source.
         # From Gitea (canonical, always current), not the github.com mirror (can lag
@@ -469,6 +346,8 @@ jobs:
             Pop-Location
           }
       - name: Smoke test post-clean init twice
+        id: aislop-init-smoke
+        if: ${{ !cancelled() && steps.aislop-build-fork.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -489,6 +368,8 @@ jobs:
           test -f .claude/CLAUDE.md
           git diff --exit-code
       - name: aislop CI gate (whole-repo score >= failBelow)
+        id: aislop-gate
+        if: ${{ !cancelled() && steps.aislop-init-smoke.outcome == 'success' }}
         shell: pwsh
         # Sanity-fail if the C# engine did not actually analyze the tree (avoid a silent
         # roslynator-only / Python-only pass): require a healthy supported-file count
@@ -560,3 +441,72 @@ jobs:
             -H "Content-Type: application/json" `
             -d $body `
             "$env:GITHUB_SERVER_URL/api/v1/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA"
+
+  package-windows:
+    name: Avalonia Release package (Windows x64)
+    if: vars.WINDOWS_CI != 'off'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Determine changed files (pin-only PR early exit)
+        id: changed-files
+        shell: pwsh
+        run: |
+          $pinOnly = $false
+          try {
+            if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and $env:GITHUB_BASE_REF) {
+              git fetch --depth=1 origin $env:GITHUB_BASE_REF 2>$null
+              if ($LASTEXITCODE -eq 0) {
+                $changed = @(git diff --name-only FETCH_HEAD HEAD 2>$null)
+                Write-Host "Changed files vs $($env:GITHUB_BASE_REF):"
+                $changed | ForEach-Object { Write-Host $_ }
+                if ($changed.Count -eq 1 -and $changed[0] -eq ".aislop/fork-commit") {
+                  $pinOnly = $true
+                }
+              }
+            }
+          } catch {
+            Write-Host "Changed-file detection failed, running the job in full: $_"
+            $pinOnly = $false
+          }
+          "pin_only=$($pinOnly.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Build Release solution with VS 2026 MSBuild
+        if: steps.changed-files.outputs.pin_only != 'true'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\amd64\MSBuild.exe" | Select-Object -First 1
+          if (-not $msbuild) { throw "64-bit MSBuild.exe not found via vswhere." }
+          Write-Host "Using MSBuild: $msbuild"
+          & $msbuild MegaSchoen.sln -p:Configuration=Release -restore -nologo -v:minimal -m
+          if ($LASTEXITCODE -ne 0) { throw "Release solution build failed ($LASTEXITCODE)" }
+      - name: Verify Avalonia x64 output and native P/Invoke
+        if: steps.changed-files.outputs.pin_only != 'true'
+        shell: pwsh
+        run: |
+          $expectedSuffix = [IO.Path]::Combine("x64", "Release", "net10.0", "win-x64", "MegaSchoen.Avalonia.exe")
+          $executable = Get-ChildItem MegaSchoen.Avalonia\bin -Recurse -Filter MegaSchoen.Avalonia.exe |
+            Where-Object { $_.FullName.EndsWith($expectedSuffix, [StringComparison]::OrdinalIgnoreCase) } |
+            Select-Object -First 1
+          if (-not $executable) { throw "Expected Windows x64 Avalonia executable ending in '$expectedSuffix' was not produced." }
+          $nativeDll = Join-Path $executable.DirectoryName "DisplayManagerNative.dll"
+          if (-not (Test-Path -LiteralPath $nativeDll -PathType Leaf)) {
+            throw "DisplayManagerNative.dll was not copied beside $($executable.FullName)."
+          }
+          $process = Start-Process -FilePath $executable.FullName -ArgumentList "--verify-native" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Avalonia native P/Invoke verification failed ($($process.ExitCode))." }
+          Write-Host "Verified x64 Release executable and DisplayManagerNative P/Invoke: $($executable.FullName)"
+      - name: Test display manager core and CLI cooldown
+        if: steps.changed-files.outputs.pin_only != 'true'
+        shell: pwsh
+        run: |
+          $env:MEGASCHOEN_NATIVE_TEST_DLL = (Resolve-Path DisplayManagerNative\bin\x64\Release\DisplayManagerNative.dll).Path
+          dotnet test DisplayManager.Core.Tests/DisplayManager.Core.Tests.csproj -c Release --no-build -v normal
+          if ($LASTEXITCODE -ne 0) { throw "Display manager core tests failed." }
+      - name: Test layout editor mode failures without hardware calls
+        if: steps.changed-files.outputs.pin_only != 'true'
+        shell: pwsh
+        run: |
+          dotnet test MegaSchoen.UITests/MegaSchoen.UITests.csproj -c Release --no-build --filter FullyQualifiedName~LayoutEditorModesTests -v normal
+          if ($LASTEXITCODE -ne 0) { throw "Layout editor mode failure tests failed." }

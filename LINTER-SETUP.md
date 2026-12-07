@@ -109,54 +109,13 @@ To enable the hook, paste this into `.claude/settings.json` (or `.claude/setting
 
 ## CI step (Gitea Actions)
 
-No CI exists yet. When you add it, create `.gitea/workflows/lint.yml`:
+CI lives in [`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml). All linting runs as steps in the `Build + Test (Windows)` (`test`) job — alongside the separate `Avalonia Release package (Windows x64)` (`package-windows`) job:
 
-```yaml
-name: lint
+- **C# formatting & analyzers:** managed solution restore, `dotnet format whitespace MegaSchoen.sln --verify-no-changes --no-restore`, and `dotnet build ... --no-incremental -warnaserror` on the managed projects.
+- **C++ static analysis:** `cppcheck --enable=all --inline-suppr ... --error-exitcode=1 DisplayManagerNative/DisplayManagerNative.cpp` using runner-provisioned `cppcheck`.
+- **AI-slop gate (`aislop`):** full VS 2026 Debug solution build, pinned fork build, post-clean init smoke test, whole-repo `aislop ci .` gate, and `aislop/score` commit status.
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  lint-csharp:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.x'
-
-      - name: Restore
-        run: dotnet restore MegaSchoen.sln
-
-      - name: Format check
-        run: dotnet format MegaSchoen.sln --verify-no-changes
-
-      - name: Build (warnings as errors)
-        run: dotnet build MegaSchoen.sln -warnaserror --no-restore
-
-  lint-cpp:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install cppcheck
-        run: choco install cppcheck -y
-
-      - name: cppcheck
-        run: >
-          cppcheck --enable=all --suppress=missingIncludeSystem --error-exitcode=1
-          DisplayManagerNative/DisplayManagerNative.cpp
-```
-
-**Notes:**
-- `dotnet format --verify-no-changes` fails the build if any file would be reformatted — catches formatting drift without auto-fixing.
-- The MAUI project (`MegaSchoen.csproj`) targets multiple platforms; the CI `dotnet build` step may need `--framework net10.0-windows10.0.26100.0` or a filter to avoid Android/iOS SDK failures on a Windows runner.
-- jbinspect is a slow step (~minutes); add it as a separate non-blocking job or a scheduled run rather than on every PR.
+`dotnet format` and `cppcheck` skip on `.aislop/fork-commit`-only PRs; `aislop` always runs. Each lint block is guarded independently after checkout so a lint failure still lets tests, `pr-crew/coverage`, and unrelated lint blocks report while failing the combined `Build + Test (Windows)` check.
 
 ---
 
