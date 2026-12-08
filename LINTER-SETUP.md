@@ -111,7 +111,7 @@ To enable the hook, paste this into `.claude/settings.json` (or `.claude/setting
 
 CI lives in [`.gitea/workflows/ci.yml`](.gitea/workflows/ci.yml). All linting runs as steps in the `Build + Test (Windows)` (`test`) job — alongside the separate `Avalonia Release package (Windows x64)` (`package-windows`) job:
 
-- **C# formatting & analyzers:** managed solution restore, `dotnet format whitespace MegaSchoen.sln --verify-no-changes --no-restore`, and `dotnet build ... --no-incremental -warnaserror` on the managed projects.
+- **C# formatting & analyzers:** managed solution restore; build `Claude.Core` and `DisplayManager.Core`; copy `MegaSchoen.sln` to `MegaSchoen.Managed.sln` and remove `DisplayManagerNative/DisplayManagerNative.vcxproj` from the copy; run `dotnet format whitespace MegaSchoen.Managed.sln --verify-no-changes --no-restore --verbosity diagnostic`, failing if its output names the native project; and `dotnet build ... --no-incremental -warnaserror` on the managed projects.
 - **C++ static analysis:** `cppcheck --enable=all --inline-suppr ... --error-exitcode=1 DisplayManagerNative/DisplayManagerNative.cpp` using runner-provisioned `cppcheck`.
 - **AI-slop gate (`aislop`):** full VS 2026 Debug solution build, pinned fork build, post-clean init smoke test, whole-repo `aislop ci .` gate, and `aislop/score` commit status.
 

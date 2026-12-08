@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DisplayManager.Core\DisplayManager.Core.csproj" />
-    <ProjectReference Include="..\DisplayManagerNative\DisplayManagerNative.vcxproj">
+    <ProjectReference Include="..\DisplayManagerNative\DisplayManagerNative.vcxproj" Condition="$([MSBuild]::IsOSPlatform('Windows')) and '$(MSBuildRuntimeType)' == 'Full'">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
   </ItemGroup>

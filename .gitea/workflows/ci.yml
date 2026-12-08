@@ -165,11 +165,31 @@ jobs:
       # the solution. (Style/analyzer categories are NOT run here: dotnet format's
       # workspace mis-reports CA1416 platform-compat on the Windows-only MAUI code,
       # which the authoritative MSBuild build does not - see the analyzer gate below.)
+      #
+      # The workspace loader cannot open the native DisplayManagerNative.vcxproj (no C++
+      # targets, no language), so the check runs on a throwaway copy of the solution
+      # without it (the managed csproj files only reference it under full MSBuild). The
+      # two referenced managed projects are built first so the MAUI app's project
+      # references resolve; otherwise the loader warns about missing reference DLLs.
       - name: Format check (whitespace)
         id: lint-csharp-format
         if: ${{ !cancelled() && steps.lint-csharp-restore.outcome == 'success' }}
         shell: pwsh
-        run: dotnet format whitespace MegaSchoen.sln --verify-no-changes --no-restore
+        run: |
+          dotnet build Claude.Core/Claude.Core.csproj --no-restore -v quiet
+          if ($LASTEXITCODE -ne 0) { throw "Claude.Core build failed ($LASTEXITCODE)" }
+          dotnet build DisplayManager.Core/DisplayManager.Core.csproj --no-restore -v quiet
+          if ($LASTEXITCODE -ne 0) { throw "DisplayManager.Core build failed ($LASTEXITCODE)" }
+          Copy-Item MegaSchoen.sln MegaSchoen.Managed.sln
+          dotnet sln MegaSchoen.Managed.sln remove DisplayManagerNative/DisplayManagerNative.vcxproj
+          if ($LASTEXITCODE -ne 0) { throw "dotnet sln remove failed ($LASTEXITCODE)" }
+          dotnet format whitespace MegaSchoen.Managed.sln --verify-no-changes --no-restore --verbosity diagnostic 2>&1 | Tee-Object -Variable formatOutput
+          $formatExit = $LASTEXITCODE
+          Remove-Item MegaSchoen.Managed.sln
+          if ($formatOutput | Select-String -SimpleMatch 'DisplayManagerNative.vcxproj') {
+            throw "dotnet format loaded the native DisplayManagerNative.vcxproj"
+          }
+          if ($formatExit -ne 0) { throw "dotnet format whitespace failed ($formatExit)" }
       # Analyzer gate: zero warnings (Roslyn + Roslynator) as errors. Covers the managed
       # projects that build under the dotnet CLI. DisplayManager.Core, DisplayManagerCLI
       # and MegaSchoen reference the native DisplayManagerNative.vcxproj (and MegaSchoen is
