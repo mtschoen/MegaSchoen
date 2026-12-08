@@ -49,16 +49,11 @@ if (-not $NoBuild) {
     Write-Step "Stopping any running MegaSchoen instance (locks the build output)..."
     Stop-MegaSchoen
     Write-Step "Building MegaSchoen (MSBuild)..."
-    # VS 18 ships the v145 native toolset + the .NET 10 SDK the solution needs; VS 2022's
-    # MSBuild resolves SDK 9.0.x and lacks v145, so it cannot build this solution. Use vswhere
-    # -latest (it understands real product versions — the folder name flipped from year-based
-    # "2022" to sequential "18", so a numeric folder sort wrongly ranks 2022 above 18). Build the
-    # SOLUTION: its platform mappings keep MegaSchoen on x64 / libraries AnyCPU, whereas the bare
-    # .csproj fans out to all 4 TFMs and fails.
-    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    $msbuild = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild `
-        -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-    if (-not $msbuild) { throw "MSBuild.exe not found via vswhere." }
+    # Only VS 18 (version range [18.0,19.0)) ships the v145 native toolset + the .NET 10 SDK the
+    # solution needs, so discovery is constrained to it (see scripts/Find-VisualStudioMSBuild.ps1).
+    # Build the SOLUTION: its platform mappings keep MegaSchoen on x64 / libraries AnyCPU.
+    . (Join-Path $PSScriptRoot "scripts/Find-VisualStudioMSBuild.ps1")
+    $msbuild = Find-VisualStudioMSBuild
     & $msbuild (Join-Path $PSScriptRoot "MegaSchoen.sln") -p:Configuration=Debug -nologo -verbosity:minimal -m
     if ($LASTEXITCODE -ne 0) { throw "Build failed (exit $LASTEXITCODE)." }
 }
