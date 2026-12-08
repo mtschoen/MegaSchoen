@@ -114,8 +114,12 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         RefreshCommand = new RelayCommand(_ => RefreshNow());
     }
 
-    // For the optional hidden-start path: a watcher that cannot be set up is
-    // logged and the app carries on without live monitoring.
+    internal bool IsStarted => _consumerTask is not null;
+
+    internal FileSystemWatcher? StateWatcher => _stateWatcher;
+
+    // For app startup: a watcher that cannot be set up is logged and the app
+    // carries on without live monitoring.
     public bool TryStart(string sessionsDirectory)
     {
         try
@@ -125,6 +129,14 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception)
         {
+            if (!IsStarted)
+            {
+                _stateWatcher?.Dispose();
+                _stateWatcher = null;
+                _transcriptsWatcher?.Dispose();
+                _transcriptsWatcher = null;
+            }
+
             Logger.Log($"SessionsViewModel: starting session monitoring failed: {exception}");
             return false;
         }

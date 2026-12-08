@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 
@@ -11,7 +12,7 @@ namespace MegaSchoen.Avalonia;
 public class App : Application
 {
     static WindowsPlatformIntegration? _windowsIntegration;
-    MainWindow? _mainWindow;
+    internal MainWindow? SessionWindow { get; private set; }
 
     internal ShutdownCoordinator Shutdown { get; } = new();
 
@@ -32,19 +33,23 @@ public class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.ShutdownRequested += (_, _) => Shutdown.RequestShutdown();
 
-            _mainWindow = new MainWindow();
+            var sessionsViewModel = SessionServices.BuildStartedSessionsViewModel(
+                text => SessionWindow?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask);
+            SessionWindow = new MainWindow(sessionsViewModel);
             _ = StartWindowsIntegrationAsync();
-            var startHidden = desktop.Args?.Contains("--hidden", StringComparer.OrdinalIgnoreCase) == true;
-            if (startHidden)
+            if (desktop.Args?.Contains("--hidden", StringComparer.OrdinalIgnoreCase) != true)
             {
-                _mainWindow.StartMonitoringIfEnabled();
-            }
-            else
-            {
-                _mainWindow.Show();
+                ShowMainWindow();
             }
             SetUpTrayIcon(desktop);
-            desktop.Exit += (_, _) => DisposeWindowsIntegration();
+            // Disposed here, not on window close: a hidden launch that exits
+            // before the first Show never tracks the window, so only the
+            // lifetime's Exit runs for every shutdown path. Dispose is idempotent.
+            desktop.Exit += (_, _) =>
+            {
+                sessionsViewModel.Dispose();
+                DisposeWindowsIntegration();
+            };
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -120,9 +125,12 @@ public class App : Application
         return trayIcon;
     }
 
-    void ShowMainWindow()
+    internal void ShowMainWindow()
     {
-        if (_mainWindow is not { } window) return;
+        if (SessionWindow is not { } window)
+        {
+            return;
+        }
         window.Show();
         if (window.WindowState == WindowState.Minimized)
         {
