@@ -10,22 +10,10 @@ namespace MegaSchoen.Avalonia;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow(SessionsViewModel viewModel)
     {
         InitializeComponent();
         DisplayManagerTab.IsVisible = OperatingSystem.IsWindows();
-
-        // Held via the event closures rather than a field: the window is not
-        // IDisposable, so the viewmodel's lifetime is tied to Opened/Closed.
-        var viewModel = new SessionsViewModel(
-            SessionServices.BuildEnumerator(),
-            OperatingSystem.IsLinux()
-                ? new Claude.Core.Linux.LinuxClaudeWindowFocuser()
-                : new NullClaudeWindowFocuser(),
-            OperatingSystem.IsLinux()
-                ? new Claude.Core.Linux.LinuxSshSessionWindowResolver()
-                : new NullSshSessionWindowResolver(),
-            text => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask);
         DataContext = viewModel;
 
         AutostartToggle.IsChecked = AutostartService.IsEnabled;
@@ -42,7 +30,8 @@ public partial class MainWindow : Window
             }
         };
 
-        Opened += (_, _) => viewModel.Start();
+        // The app starts the viewmodel (App.OnFrameworkInitializationCompleted),
+        // so a hidden launch monitors too; the window only owns disposal.
         Closed += (_, _) => viewModel.Dispose();
 
         // Hide to tray on close; the watchers keep running so the monitor

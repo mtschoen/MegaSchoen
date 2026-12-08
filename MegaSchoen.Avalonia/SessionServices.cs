@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using MegaSchoen.Avalonia.ViewModels;
 using Claude.Core;
 using Claude.Core.Linux;
 
@@ -13,6 +15,24 @@ namespace MegaSchoen.Avalonia;
 // the Windows MAUI app remains the window-integrated UI on Windows.
 static class SessionServices
 {
+    // The sessions monitor is app-scoped, not window-scoped: it is built and
+    // started at app startup so a --hidden launch (window never shown) still
+    // watches sessions. SessionsViewModel.Start is idempotent.
+    public static SessionsViewModel BuildStartedSessionsViewModel(Func<string, Task> setClipboardText)
+    {
+        var viewModel = new SessionsViewModel(
+            BuildEnumerator(),
+            OperatingSystem.IsLinux()
+                ? new LinuxClaudeWindowFocuser()
+                : new NullClaudeWindowFocuser(),
+            OperatingSystem.IsLinux()
+                ? new LinuxSshSessionWindowResolver()
+                : new NullSshSessionWindowResolver(),
+            setClipboardText);
+        viewModel.Start();
+        return viewModel;
+    }
+
     public static ActiveSessionEnumerator BuildEnumerator()
     {
         IClaudeProcessLocator locator =

@@ -83,6 +83,8 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         RefreshCommand = new RelayCommand(_ => RefreshNow());
     }
 
+    internal bool IsStarted => _consumerTask is not null;
+
     public void Start()
     {
         if (_consumerTask is not null) return;

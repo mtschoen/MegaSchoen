@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 
@@ -32,7 +33,9 @@ public class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.ShutdownRequested += (_, _) => Shutdown.RequestShutdown();
 
-            _mainWindow = new MainWindow();
+            var sessionsViewModel = SessionServices.BuildStartedSessionsViewModel(
+                text => _mainWindow?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask);
+            _mainWindow = new MainWindow(sessionsViewModel);
             _ = StartWindowsIntegrationAsync();
             var startHidden = desktop.Args?.Contains("--hidden", StringComparer.OrdinalIgnoreCase) == true;
             if (!startHidden)
