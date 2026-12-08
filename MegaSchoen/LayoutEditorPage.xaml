@@ -47,7 +47,7 @@
                             Title="Choose a supported mode"
                             IsEnabled="{Binding HasAvailableModes}">
                         <Picker.ItemDisplayBinding>
-                            <Binding Path="." Converter="{StaticResource DisplayModeConverter}" />
+                            <Binding Path="." Converter="{StaticResource DisplayModeConverter}" x:DataType="models:DisplayMode" />
                         </Picker.ItemDisplayBinding>
                     </Picker>
                     <Label Text="{Binding ModesMessage}"
