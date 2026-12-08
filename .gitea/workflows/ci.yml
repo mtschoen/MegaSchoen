@@ -402,6 +402,19 @@ jobs:
         # roslynator-only / Python-only pass): require a healthy supported-file count
         # alongside the score gate. Mirrors git-wizard's aislop.yml guard.
         run: |
+          # Prefer the fleet tool-store roslynator over any legacy per-account global shim
+          # (e.g. ~/.dotnet/tools/roslynator 0.12.0, which hits VerifyThrowInternalRooted
+          # against the runner's .NET 10 MSBuild) without altering dotnet or jb resolution.
+          if ($env:SCHOEN_LAB_TOOL_STORE_ROOT) {
+            $useTool = Join-Path $env:SCHOEN_LAB_TOOL_STORE_ROOT "resolver\use-tool.ps1"
+            if (Test-Path -LiteralPath $useTool -PathType Leaf) {
+              $roslynatorDir = (& $useTool roslynator | Out-String).Trim()
+              if ($LASTEXITCODE -ne 0 -or -not $roslynatorDir) {
+                throw "Failed to resolve fleet roslynator via $useTool (exit $LASTEXITCODE)"
+              }
+              $env:PATH = "$roslynatorDir;$env:PATH"
+            }
+          }
           node "$env:RUNNER_TEMP\aislop\dist\cli.js" ci . --json > "$env:RUNNER_TEMP\aislop.json"
           $gate = $LASTEXITCODE
           $report = Get-Content "$env:RUNNER_TEMP\aislop.json" -Raw | ConvertFrom-Json
