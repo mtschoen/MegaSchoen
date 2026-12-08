@@ -114,6 +114,13 @@ public sealed class SessionsViewModelRemoteShutdownTests
         var disposed = false;
         try
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                var scriptBytes = File.ReadAllBytes(Path.Combine(scratch, "ssh"));
+                Assert.IsTrue(
+                    scriptBytes.AsSpan().StartsWith("#!/bin/sh\n"u8) && Array.IndexOf(scriptBytes, (byte)'\r') < 0,
+                    "Expected an LF shebang and no CR bytes in the Unix SSH stand-in.");
+            }
             Environment.SetEnvironmentVariable("PATH", scratch + Path.PathSeparator + previousPath);
             Environment.SetEnvironmentVariable(StandInPidFileVariable, pidFile);
             viewModel.StartRemoteStreams(
@@ -161,7 +168,7 @@ public sealed class SessionsViewModelRemoteShutdownTests
                 pid_file="$MEGASCHOEN_TEST_SSH_STANDIN_PID_FILE"
                 printf '%s' "$$" > "$pid_file.tmp" && mv "$pid_file.tmp" "$pid_file" || exit 1
                 exec tail -f /dev/null
-                """);
+                """.ReplaceLineEndings("\n"));
             File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             return;
         }
