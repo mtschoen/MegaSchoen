@@ -98,7 +98,7 @@ public partial class LayoutEditorPage
 
         // Double-click a monitor to flash its name on the matching physical screen.
         var doubleTap = new TapGestureRecognizer { NumberOfTapsRequired = 2 };
-        doubleTap.Tapped += (_, _) => IdentifyMonitors([rect]);
+        doubleTap.Tapped += (_, _) => IdentifyMonitors(new List<MonitorRectViewModel> { rect });
         border.GestureRecognizers.Add(doubleTap);
 
         return border;
