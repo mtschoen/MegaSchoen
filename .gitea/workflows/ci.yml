@@ -44,6 +44,13 @@ jobs:
           dotnet test MegaSchoen.Avalonia.Tests/MegaSchoen.Avalonia.Tests.csproj
           -c Release --no-restore -v normal
           /p:CollectCoverage=true /p:CoverletOutput=coverage.cobertura.avalonia.xml
+      # Windows ships Pester 3.4; the tests need Pester 5+, so install and import it explicitly.
+      - name: PowerShell script tests (Pester 5)
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.0.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module Pester -MinimumVersion 5.0.0
+          Invoke-Pester -Path tests -CI
       # Parse Cobertura natively in PowerShell (the Windows runner has no python) and
       # POST the pr-crew/coverage commit status the gate reads. Merges line hits across
       # any matched reports (covered if any report hits the line). state=error (still

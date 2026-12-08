@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<test-results xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="nunit_schema_2.5.xsd" name="Pester" total="2" errors="0" failures="0" not-run="0" inconclusive="0" ignored="0" skipped="0" invalid="0" date="2026-12-07" time="18:54:46">
+  <environment user="mtsch" nunit-version="2.5.8.0" clr-version="11.0.0" platform="Microsoft Windows 11 Pro|C:\WINDOWS|\Device\Harddisk2\Partition3" cwd="C:\Users\mtsch\MegaSchoen-worktrees\fix\issue-156-vswhere-vs18" os-version="10.0.26300" user-domain="CHONKERS" machine-name="CHONKERS" />
+  <culture-info current-culture="en-US" current-uiculture="en-US" />
+  <test-suite type="TestFixture" name="Pester" executed="True" result="Success" success="True" time="1.0587" asserts="0" description="Pester">
+    <results>
+      <test-suite type="TestFixture" name="C:\Users\mtsch\MegaSchoen-worktrees\fix\issue-156-vswhere-vs18\tests\Find-VisualStudioMSBuild.Tests.ps1" executed="True" result="Success" success="True" time="1.0587" asserts="0" description="C:\Users\mtsch\MegaSchoen-worktrees\fix\issue-156-vswhere-vs18\tests\Find-VisualStudioMSBuild.Tests.ps1">
+        <results>
+          <test-suite type="TestFixture" name="Find-VisualStudioMSBuild" executed="True" result="Success" success="True" time="0.2436" asserts="0" description="Find-VisualStudioMSBuild">
+            <results>
+              <test-case description="rejects a Visual Studio 17-only install with the prerequisite message" name="Find-VisualStudioMSBuild.rejects a Visual Studio 17-only install with the prerequisite message" time="0.1407" asserts="0" success="True" result="Success" executed="True" />
+              <test-case description="returns the MSBuild of Visual Studio 18 when both 17 and 18 are installed" name="Find-VisualStudioMSBuild.returns the MSBuild of Visual Studio 18 when both 17 and 18 are installed" time="0.0508" asserts="0" success="True" result="Success" executed="True" />
+            </results>
+          </test-suite>
+        </results>
+      </test-suite>
+    </results>
+  </test-suite>
+</test-results>
