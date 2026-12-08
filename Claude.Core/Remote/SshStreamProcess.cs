@@ -4,7 +4,11 @@ namespace Claude.Core.Remote;
 
 public sealed class SshStreamProcess : IStreamProcess
 {
+    static readonly TimeSpan ExitWaitTimeout = TimeSpan.FromSeconds(1);
+
     readonly Process _process;
+    bool _started;
+    bool _disposed;
 
     public SshStreamProcess(string sshTarget, string remoteCli)
     {
@@ -27,7 +31,13 @@ public sealed class SshStreamProcess : IStreamProcess
         };
     }
 
-    public void Start() => _process.Start();
+    public void Start()
+    {
+        if (_process.Start())
+        {
+            _started = true;
+        }
+    }
 
     public async IAsyncEnumerable<string> ReadLinesAsync(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
@@ -39,7 +49,50 @@ public sealed class SshStreamProcess : IStreamProcess
         }
     }
 
-    public void Kill() { try { if (!_process.HasExited) _process.Kill(entireProcessTree: true); } catch { /* best-effort teardown; the process may already have exited or be unkillable */ } }
+    public void Kill()
+    {
+        if (!_started || _disposed)
+        {
+            return;
+        }
 
-    public void Dispose() { Kill(); _process.Dispose(); }
+        try
+        {
+            if (!_process.HasExited)
+            {
+                _process.Kill(entireProcessTree: true);
+            }
+
+            if (!_process.WaitForExit((int)ExitWaitTimeout.TotalMilliseconds))
+            {
+                Logger.Log($"SshStreamProcess: ssh child process did not exit within {ExitWaitTimeout.TotalSeconds:0.#}s.");
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Harmless: the process already exited or was never associated with an OS handle.
+        }
+        catch (Exception exception)
+        {
+            Logger.Log($"SshStreamProcess: failed to terminate ssh child process: {exception}");
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            Kill();
+        }
+        finally
+        {
+            _disposed = true;
+            _process.Dispose();
+        }
+    }
 }

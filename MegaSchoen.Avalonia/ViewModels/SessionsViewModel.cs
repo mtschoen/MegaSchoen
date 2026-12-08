@@ -24,6 +24,8 @@ namespace MegaSchoen.Avalonia.ViewModels;
 // (Avalonia's clipboard hangs off the TopLevel, which the view owns).
 public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
 {
+    static readonly TimeSpan ShutdownWaitTimeout = TimeSpan.FromSeconds(2);
+
     readonly ActiveSessionEnumerator _enumerator;
     readonly ISshSessionWindowResolver _sshWindowResolver;
     readonly AttentionSoundSettings _attentionSoundSettings;
@@ -39,6 +41,8 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
     FileSystemWatcher? _stateWatcher;
     FileSystemWatcher? _transcriptsWatcher;
     Task? _consumerTask;
+    readonly List<Task> _remoteTasks = new();
+    int _disposed;
 
     readonly Dictionary<string, IReadOnlyList<SessionSnapshot>> _remoteByHost = new();
     readonly HashSet<string> _hostsWithCurrentSnapshots = new();
@@ -155,23 +159,48 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
             _transcriptsWatcher.Created += OnAnyEvent;
         }
 
+        var token = _cts.Token;
         var loop = new SessionRefreshLoop(_refreshSignal.Reader, RefreshDispatchedAsync);
-        _consumerTask = Task.Run(() => loop.RunAsync(_cts.Token));
+        _consumerTask = Task.Run(() => loop.RunAsync(token));
         RefreshNow(); // initial load
 
-        foreach (var host in RemoteHostConfig.Load())
+        StartRemoteStreams(
+            RemoteHostConfig.Load(),
+            host => new SshStreamProcess(host.SshTarget, host.RemoteCli));
+    }
+
+    internal void StartRemoteStreams(
+        IEnumerable<RemoteHostConfig> hosts,
+        Func<RemoteHostConfig, IStreamProcess> createProcess)
+    {
+        var token = _cts.Token;
+        foreach (var host in hosts)
         {
             var capturedHost = host;
             var status = new HostStatusViewModel(capturedHost.Name);
             HostStatuses.Add(status);
             var client = new RemoteSessionStreamClient(
                 capturedHost.Name,
-                () => new SshStreamProcess(capturedHost.SshTarget, capturedHost.RemoteCli));
+                () => createProcess(capturedHost));
             client.SnapshotReceived += snapshots =>
-                Dispatcher.UIThread.Post(() => MergeRemote(capturedHost.Name, snapshots));
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (Volatile.Read(ref _disposed) != 0)
+                    {
+                        return;
+                    }
+                    MergeRemote(capturedHost.Name, snapshots);
+                });
             client.ConnectionStateChanged += state =>
-                Dispatcher.UIThread.Post(() => UpdateRemoteConnection(capturedHost.Name, status, state));
-            _ = client.RunAsync(_cts.Token);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (Volatile.Read(ref _disposed) != 0)
+                    {
+                        return;
+                    }
+                    UpdateRemoteConnection(capturedHost.Name, status, state);
+                });
+            _remoteTasks.Add(Task.Run(() => client.RunAsync(token)));
         }
     }
 
@@ -185,9 +214,13 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
         var snapshots = _enumerator.Enumerate();
         return Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (cancellationToken.IsCancellationRequested || Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
             _localSnapshots = snapshots;
             RebuildMergedView();
-        }).GetTask();
+        }, DispatcherPriority.Normal, cancellationToken).GetTask();
     }
 
     public void RefreshNow()
@@ -302,13 +335,44 @@ public sealed class SessionsViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _cts.Cancel();
         _attentionMonitor.Dispose();
         _stateWatcher?.Dispose();
         _transcriptsWatcher?.Dispose();
-        _consumerTask?.Wait(TimeSpan.FromSeconds(2));
+        WaitForWorkersToStop();
         _cts.Dispose();
         HostStatuses.Clear();
+    }
+
+    void WaitForWorkersToStop()
+    {
+        var tasks = new List<Task>(_remoteTasks.Count + 1);
+        if (_consumerTask is not null)
+        {
+            tasks.Add(_consumerTask);
+        }
+        tasks.AddRange(_remoteTasks);
+        if (tasks.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!Task.WhenAll(tasks).Wait(ShutdownWaitTimeout))
+            {
+                Logger.Log($"SessionsViewModel: {tasks.Count} background worker(s) did not stop within {ShutdownWaitTimeout.TotalSeconds:0.#}s.");
+            }
+        }
+        catch (Exception exception)
+        {
+            Logger.Log($"SessionsViewModel: background worker faulted during shutdown: {exception}");
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
